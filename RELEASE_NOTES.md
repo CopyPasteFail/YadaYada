@@ -1,3 +1,13 @@
+# HushPod v1.2.8
+
+Populates episode details when tapping an unsubscribed episode in Discover preview and preserves Library search results when navigating back.
+
+## Discover & Library Search
+- **Episode details for unsubscribed shows**: Tapping an episode in the Discover show preview now opens the full episode detail sheet (description, artwork, metadata, playback, queue, download, and save actions) instead of an empty save-to-list sheet.
+- **Back navigation from Library search**: Pressing back after viewing an episode or show opened from Library search now returns to your search results instead of collapsing back to the Library.
+
+---
+
 # HushPod v1.2.7
 
 Fixes show descriptions in the Discover preview and moves Discover results above local episodes in Library search.

@@ -86,7 +86,8 @@ fun LibrarySearch(
 
     onClickPodcast: (origin: String) -> Unit,
     onClickEpisode: (episode: PodcastEpisodeModel) -> Unit,
-    onClickDiscover: () -> Unit = {}
+    onClickDiscover: () -> Unit = {},
+    reopenOnReturn: Boolean = true
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -100,12 +101,27 @@ fun LibrarySearch(
     val vm = viewModel { LibrarySearchViewModel(db) }
     var directFeedUrl by remember { mutableStateOf<String?>(null) }
 
+    LaunchedEffect(Unit) {
+        if (reopenOnReturn && vm.reopenSearchOnReturn) {
+            vm.reopenSearchOnReturn = false
+            if (textFieldState.text.isEmpty() && vm.lastQuery.isNotEmpty()) {
+                textFieldState.edit {
+                    replace(0, length, vm.lastQuery)
+                }
+            }
+            if (searchBarState.currentValue != SearchBarValue.Expanded) {
+                searchBarState.animateToExpanded()
+            }
+        }
+    }
+
     // Instant local search as the user types
     LaunchedEffect(searchBarState.currentValue) {
         if (searchBarState.currentValue == SearchBarValue.Expanded) {
             snapshotFlow { textFieldState.text.toString() }
                 .distinctUntilChanged()
                 .collectLatest { query ->
+                    vm.lastQuery = query
                     vm.search(query)
                 }
         }
@@ -170,11 +186,19 @@ fun LibrarySearch(
                 queryText = textFieldState.text.toString(),
                 onAddRssUrl = { url -> directFeedUrl = url },
                 onClickPodcast = {
+                    if (reopenOnReturn) {
+                        vm.lastQuery = textFieldState.text.toString()
+                        vm.reopenSearchOnReturn = true
+                    }
                     dismiss {
                         onClickPodcast(it)
                     }
                 },
                 onClickEpisode = {
+                    if (reopenOnReturn) {
+                        vm.lastQuery = textFieldState.text.toString()
+                        vm.reopenSearchOnReturn = true
+                    }
                     dismiss {
                         onClickEpisode(it)
                     }
@@ -250,7 +274,8 @@ fun LibrarySearchRoute(
                 },
                 onClickPodcast = onClickPodcast,
                 onClickEpisode = onClickEpisode,
-                onClickDiscover = onClickDiscover
+                onClickDiscover = onClickDiscover,
+                reopenOnReturn = false
             )
         }
     ) { inset ->

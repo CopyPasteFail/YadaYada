@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,14 +47,17 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,11 +80,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hushpod.R
 import app.hushpod.api.db.model.PodcastEpisodeBundle
+import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.model.PodcastPreviewModel
 import app.hushpod.ui.component.DetailsList
 import app.hushpod.ui.component.DetailsListItemModel
 import app.hushpod.ui.component.common.BackButton
+import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.component.layout.ErrorLayout
 import app.hushpod.ui.component.layout.LoadingLayout
 import app.hushpod.ui.component.layout.StateIconLayout
@@ -108,6 +115,7 @@ fun PodcastPreviewView(
     val scope = rememberCoroutineScope()
     val vm = remember(podcast.fetchUrl) { PodcastPreviewViewModel(db, podcast) }
     var saveToListEpisodeId by remember { mutableStateOf<String?>(null) }
+    var detailEpisode by remember { mutableStateOf<PodcastEpisodeModel?>(null) }
     var showInfoDialog by remember { mutableStateOf(false) }
     var bioExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -456,9 +464,9 @@ fun PodcastPreviewView(
                                                             }
                                                         },
                                                         onClick = {
+                                                            detailEpisode = episode
                                                             scope.launch {
                                                                 vm.ensureEpisodePersisted(episode)
-                                                                saveToListEpisodeId = episode.id
                                                             }
                                                         }
                                                     )
@@ -569,6 +577,51 @@ fun PodcastPreviewView(
                 }
             }
         )
+    }
+
+    detailEpisode?.let { episode ->
+        val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val liveBundle by remember(episode.id) {
+            db.podcastEpisodes().getNullable(episode.id)
+        }.collectAsState(initial = null)
+        val displayBundle = liveBundle ?: PodcastEpisodeBundle(
+            episode = episode,
+            playState = null,
+            download = null
+        )
+        val loadedPodcast = (vm.episodesState as? PreviewEpisodesState.Loaded)?.podcast
+
+        ModalBottomSheet(
+            onDismissRequest = { detailEpisode = null },
+            sheetState = detailSheetState,
+            contentWindowInsets = { WindowInsets() },
+            dragHandle = null
+        ) {
+            DynamicMaterialExpressiveTheme(
+                seedColor = vm.seedColor ?: MaterialTheme.colorScheme.primary,
+                isDark = app.hushpod.ui.theme.LocalDarkTheme.current,
+                animate = true
+            ) {
+                SheetOverscroll {
+                    Column(
+                        modifier = Modifier.fillMaxHeight(0.92f)
+                    ) {
+                        PodcastEpisodeDetailView(
+                            bundle = displayBundle,
+                            parent = loadedPodcast,
+                            showParentLink = false,
+                            showBackButton = true,
+                            onBack = {
+                                scope.launch {
+                                    detailSheetState.hide()
+                                    detailEpisode = null
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
     }
 
     saveToListEpisodeId?.let { episodeId ->

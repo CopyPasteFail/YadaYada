@@ -45,6 +45,8 @@ class LibrarySearchViewModel(
     val state = mutableStateOf<LibrarySearchState>(LibrarySearchState.Idle())
     val globalState = mutableStateOf<LibraryGlobalSearchState>(LibraryGlobalSearchState.Idle)
     val previewBottomSheetState = PodcastPreviewBottomSheetState()
+    var reopenSearchOnReturn: Boolean = false
+    var lastQuery: String = ""
 
     fun search(query: String) {
         val trimmed = query.trim()
