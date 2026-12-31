@@ -121,7 +121,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           uv sync --locked --extra ml --extra dev --no-build-package llama-cpp-python
-          uv run --no-sync python -c "import av, llama_cpp, onnxruntime, pywhispercpp.model"
+          uv run --no-sync python -c "import av, llama_cpp, onnxruntime, pywhispercpp.model; llama_cpp.llama_backend_init(); llama_cpp.llama_backend_free()"
 
       - name: Test real CPU transcription and ad tagging with Windows speech
         if: runner.os == 'Windows' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
