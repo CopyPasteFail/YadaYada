@@ -28,3 +28,15 @@ Debug installs use a separate package suffix. Keep the release signing key outsi
 ## Upstream
 
 The initial source is [HushPod v1.2.8](https://github.com/emkay5771/HushPod/tree/cc38785d8c179a0d422c989196d9cb5e7c7717c8). Keep the Kotlin namespace and native bindings stable. Merge upstream release tags through a review branch, inspect workflows and permissions, and preserve the upstream merge commit when landing changes. Fork versions are independent.
+
+## Optional Windows worker
+
+Follow the [native Windows setup](desktop-worker/README.md) to pair a PC. It uses CPU inference and HTTPS. There is no separate feed list. Keep the models on the phone for Auto fallback.
+
+## Backups and updates
+
+Android backup uses a versioned snapshot of public HTTPS subscriptions, selected global and per-show settings, lists, stations, progress, history and queue order. URLs with credentials, query strings, fragments or recognized private patterns are omitted. A feed with a secret hidden in an ordinary-looking path may evade detection. Mark private feeds as private. OPML export follows the same exclusions.
+
+Episode state is matched after a successful feed refresh. Missing or ambiguous episodes cannot be recovered. Audio, models, ad timestamps, transcripts, sync credentials and worker pairing stay local. Re-pair your PC and add private subscriptions again on a new phone.
+
+See [maintenance and release checks](MAINTAINING.md) for the upstream merge procedure, dependencies, signing and device tests.
