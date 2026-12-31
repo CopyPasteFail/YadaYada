@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Setup wizard and privacy screen (Play release). Keep every language in step: lint treats MissingTranslation as an error. -->
+<!-- Setup wizard and privacy screen. Keep every language in step: lint treats MissingTranslation as an error. -->
 <resources>
     <string name="oobe_step_welcome">Benvenuto</string>
     <string name="oobe_step_ai_mode">Configura l\'IA</string>
@@ -19,23 +19,20 @@
     <string name="oobe_feature_skip_body">Salta automaticamente la pubblicità letta dal conduttore e le pause sponsorizzate.</string>
     <string name="oobe_feature_private_title">Privato per scelta</string>
     <string name="oobe_feature_private_body">L\'IA funziona sul telefono, gratis. Nessun audio viene caricato.</string>
-    <string name="oobe_feature_private_body_cloud">Usa l\'IA gratis sul telefono, oppure Yada Yada Cloud o il tuo computer.</string>
+
     <string name="oobe_mode_title">Dove deve filtrare gli episodi Yada Yada?</string>
     <string name="oobe_mode_body">Puoi cambiarlo quando vuoi nelle Impostazioni.</string>
     <string name="oobe_mode_device_title">Su questo telefono</string>
     <string name="oobe_mode_device_badge">Gratis · privato</string>
     <string name="oobe_mode_device_body">Funziona offline dopo un unico download di %1$s tramite Wi-Fi.</string>
-    <string name="oobe_mode_cloud_title">Yada Yada Plus</string>
-    <string name="oobe_mode_cloud_badge">7 giorni gratis · Disdici quando vuoi</string>
-    <string name="oobe_mode_cloud_body">Filtro cloud veloce, icone e temi personalizzati — senza usare batteria o spazio del telefono.</string>
-    <string name="oobe_mode_cloud_plans">Vedi i piani e la prova gratuita</string>
+
     <string name="oobe_mode_computer_title">Il tuo computer</string>
     <string name="oobe_mode_computer_badge">Avanzato</string>
     <string name="oobe_mode_computer_body">Lascia lavorare il tuo Mac o PC, con il worker desktop di Yada Yada in esecuzione.</string>
-    <string name="oobe_scan_qr">Scansiona codice QR</string>
+
     <string name="oobe_find_wifi">Cerca nel Wi-Fi</string>
     <string name="oobe_server_address">Indirizzo del computer</string>
-    <string name="oobe_server_address_hint">http://192.168.1.50:8765</string>
+    <string name="oobe_server_address_hint">https://192.168.1.50:8765</string>
     <string name="oobe_access_token">Token di accesso (facoltativo)</string>
     <string name="oobe_test_connection">Prova connessione</string>
     <string name="oobe_connected">Connesso</string>
@@ -43,10 +40,7 @@
     <string name="oobe_status_connected">Connesso a %1$s</string>
     <string name="oobe_status_unreachable">Impossibile raggiungere l\'indirizzo. Controlla che il computer sia acceso e sullo stesso Wi-Fi.</string>
     <string name="oobe_status_auth_failed">Trovato %1$s, ma non ha accettato il token di accesso. Controlla il token mostrato sul computer.</string>
-    <string name="oobe_status_opening_scanner">Apertura dello scanner QR…</string>
-    <string name="oobe_status_qr_unrecognized">Questo codice QR non è un codice di abbinamento Yada Yada.</string>
-    <string name="oobe_status_qr_cancelled">Scansione annullata.</string>
-    <string name="oobe_status_qr_unavailable">Lo scanner QR non è disponibile su questo telefono. Digita l\'indirizzo.</string>
+
     <string name="oobe_status_searching">Ricerca nel tuo Wi-Fi…</string>
     <string name="oobe_status_not_found">Nessun computer Yada Yada trovato in questo Wi-Fi.</string>
     <string name="oobe_models_title">Scarica l\'IA</string>
@@ -55,9 +49,9 @@
     <string name="oobe_models_ready_body">Il telefono ora può filtrare gli episodi offline.</string>
     <string name="oobe_models_low_storage_title">Spazio libero insufficiente</string>
     <string name="oobe_models_low_storage_body">%1$s liberi, %2$s necessari. Libera un po\' di spazio e controlla di nuovo.</string>
-    <string name="oobe_models_low_storage_body_cloud">%1$s liberi, %2$s necessari. Libera un po\' di spazio oppure usa Yada Yada Cloud.</string>
+
     <string name="oobe_models_check_again">Controlla di nuovo</string>
-    <string name="oobe_models_switch_cloud">Usa Yada Yada Cloud</string>
+
     <string name="oobe_models_downloading">Download dell\'IA in corso</string>
     <string name="oobe_models_progress">%1$s di circa %2$s</string>
     <string name="oobe_models_background">Puoi continuare la configurazione. Il download prosegue in background.</string>
@@ -133,21 +127,12 @@
     <string name="privacy_section_data">Dati ed elaborazione IA</string>
     <string name="privacy_data_title">Come Yada Yada usa i tuoi dati</string>
     <string name="privacy_data_body_device">L\'IA funziona sul telefono e non carica alcun audio. Se abbini il tuo computer, questo riceve gli episodi che filtra.</string>
-    <string name="privacy_data_body_cloud">L\'IA sul dispositivo non carica alcun audio. Con Yada Yada Cloud vengono inviati via HTTPS, per l\'elaborazione, l\'indirizzo audio dell\'episodio, i titoli dell\'episodio e del podcast, l\'indirizzo del feed, le tue ricerche e un ID dispositivo anonimo.</string>
+
     <string name="privacy_policy">Informativa sulla privacy</string>
     <string name="privacy_policy_body">Come Yada Yada tratta i tuoi dati</string>
     <string name="privacy_terms">Condizioni d\'uso</string>
     <string name="privacy_terms_body">Condizioni d\'uso e la licenza open source</string>
-    <string name="privacy_terms_body_cloud">Condizioni di abbonamento, ore cloud e la licenza open source</string>
-    <string name="privacy_cloud_section">Yada Yada Cloud</string>
-    <string name="privacy_cloud_delete">Elimina account cloud</string>
-    <string name="privacy_cloud_delete_body">Chiedi a Yada Yada Cloud di cancellare il tuo account anonimo e il suo utilizzo</string>
-    <string name="privacy_cloud_delete_title">Eliminare l\'account cloud?</string>
-    <string name="privacy_cloud_delete_text">Yada Yada Cloud riceverà la richiesta di eliminare il tuo account anonimo e la cronologia di utilizzo. Podcast, download e impostazioni su questo telefono restano. Se ti sei abbonato, annulla l\'abbonamento a parte in Google Play o nel tuo portale di fatturazione.</string>
-    <string name="privacy_cloud_delete_confirm">Elimina</string>
-    <string name="privacy_cloud_deleting">Eliminazione…</string>
-    <string name="privacy_cloud_deleted">Account cloud eliminato.</string>
-    <string name="privacy_cloud_delete_failed">Impossibile eliminare l\'account cloud. Riprova.</string>
+
     <string name="oobe_quality_title">Qualità del filtro</string>
     <string name="oobe_quality_body">Per filtrare in privato sul telefono, Yada Yada scarica i file IA una sola volta. Abbiamo scelto l\'opzione migliore per questo dispositivo — puoi cambiarla quando vuoi nelle Impostazioni.</string>
     <string name="oobe_quality_recommended">Consigliato</string>

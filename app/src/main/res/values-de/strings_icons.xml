@@ -1,0 +1,5 @@
+<resources>
+    <string name="appearance_app_icon_section">App-Symbol</string>
+    <string name="appearance_app_icon_match_theme">App-Design an Symbol anpassen</string>
+    <string name="appearance_app_icon_match_theme_desc">Passt deine Farbpalette automatisch an das gewählte Symbol an</string>
+</resources>

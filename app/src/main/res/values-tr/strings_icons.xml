@@ -1,0 +1,5 @@
+<resources>
+    <string name="appearance_app_icon_section">Uygulama simgesi</string>
+    <string name="appearance_app_icon_match_theme">Temayı simgeyle eşleştir</string>
+    <string name="appearance_app_icon_match_theme_desc">Bir simge seçtiğinizde renk paletinizi günceller</string>
+</resources>
