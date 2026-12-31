@@ -224,7 +224,7 @@ jobs:
           "$tools/apksigner" sign --ks "$RUNNER_TEMP/keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$apk" app-foss-release-unsigned.apk
           "$tools/apksigner" verify --verbose --print-certs "$apk" > certificate.txt
-          actual=$(awk '/^Signer #1 certificate SHA-256 digest:/ {print $NF}' certificate.txt)
+          actual=$(awk '/Signer.* certificate SHA-256 digest:/ {print $NF}' certificate.txt | sort -u)
           [[ $actual =~ ^[0-9a-f]{64}$ && $actual == "${EXPECTED,,}" ]]
           sha256sum "$apk" > SHA256SUMS
       - name: Create unpublished draft
