@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Publish
-import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,7 +31,6 @@ import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.route.settings.SettingsPaneKey
-import app.hushpod.ui.vm.ExportDatabaseState
 import app.hushpod.ui.vm.SettingsViewModel
 import kotlinx.serialization.Serializable
 
@@ -45,7 +43,6 @@ class SettingsDatabaseKey : SettingsPaneKey()
 fun SettingsDatabasePane(
     navigationIcon: @Composable () -> Unit,
 
-    onRestore: () -> Unit,
     onOpmlImport: () -> Unit
 ) {
     val context = LocalContext.current

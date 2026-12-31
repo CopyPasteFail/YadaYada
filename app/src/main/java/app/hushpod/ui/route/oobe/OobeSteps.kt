@@ -203,6 +203,8 @@ internal fun OobeAiModeStep(
     onSelectMode: (OobeAiMode) -> Unit,
     workerUrl: String,
     workerToken: String,
+    fingerprint: String,
+    onFingerprintChange: (String) -> Unit,
     workerStatus: String?,
     workerBusy: Boolean,
     workerVerified: Boolean,
@@ -286,6 +288,13 @@ internal fun OobeAiModeStep(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = fingerprint,
+                        onValueChange = onFingerprintChange,
+                        label = { Text("Certificate SHA-256 from the PC") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
                     )
                     Spacer(Modifier.height(10.dp))
                     Button(

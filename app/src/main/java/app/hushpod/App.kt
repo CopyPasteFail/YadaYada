@@ -22,6 +22,11 @@ class App : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        app.hushpod.automute.desktop.DesktopWorkerClient.pairedFingerprint = { request ->
+            val prefs = app.hushpod.automute.engine.HushCastPrefs
+            val base = prefs.getSelfHostedWorkerUrl(this)
+            if (base.isNotBlank() && request.startsWith("$base/")) prefs.getDesktopWorkerFingerprint(this) else ""
+        }
 
         val settingsRepository = SettingsRepository(this)
 

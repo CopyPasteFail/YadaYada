@@ -106,7 +106,8 @@ fun OobeRoute(
 
     // Own computer pairing: prefilled from what is already saved.
     var workerUrl by rememberSaveable { mutableStateOf(HushCastPrefs.getSelfHostedWorkerUrl(context)) }
-    var workerToken by rememberSaveable { mutableStateOf(HushCastPrefs.getSelfHostedWorkerToken(context)) }
+    var fingerprint by remember { mutableStateOf(HushCastPrefs.getDesktopWorkerFingerprint(context)) }
+    var workerToken by remember { mutableStateOf(HushCastPrefs.getSelfHostedWorkerToken(context)) }
     var workerStatus by rememberSaveable { mutableStateOf<String?>(null) }
     var workerBusy by remember { mutableStateOf(false) }
 
@@ -333,28 +334,31 @@ fun OobeRoute(
     fun verifyWorker(urlToVerify: String, tokenToVerify: String) {
         val trimmedUrl = urlToVerify.trim().trimEnd('/')
         val trimmedToken = tokenToVerify.trim()
-        if (trimmedUrl.isBlank()) return
+        val pin = fingerprint.trim()
+        if (!DesktopWorkerClient.validPairing(trimmedUrl, trimmedToken, pin)) {
+            workerStatus = "Check your HTTPS address, pairing token and certificate SHA-256."
+            return
+        }
         workerBusy = true
         workerVerified = false
         workerStatus = resources.getString(R.string.oobe_status_connecting)
         scope.launch {
             try {
                 val health = runCatching {
-                    DesktopWorkerClient.healthCheck(trimmedUrl, trimmedToken)
+                    DesktopWorkerClient.healthCheck(trimmedUrl, trimmedToken, pin)
                 }.getOrNull()
                 if (health == null) {
                     workerStatus = resources.getString(R.string.oobe_status_unreachable)
                     return@launch
                 }
                 val authError = runCatching {
-                    DesktopWorkerClient.listReadyEpisodes(trimmedUrl, trimmedToken)
+                    DesktopWorkerClient.listReadyEpisodes(trimmedUrl, trimmedToken, pin)
                 }.exceptionOrNull()
                 if (authError != null) {
                     workerStatus = resources.getString(R.string.oobe_status_auth_failed, health.hostname)
                     return@launch
                 }
-                HushCastPrefs.setSelfHostedWorkerUrl(context, trimmedUrl)
-                HushCastPrefs.setSelfHostedWorkerToken(context, trimmedToken)
+                HushCastPrefs.pairWorker(context, trimmedUrl, trimmedToken, pin)
                 workerVerified = true
                 workerStatus = resources.getString(R.string.oobe_status_connected, health.hostname)
             } finally {
@@ -491,6 +495,8 @@ fun OobeRoute(
                         onSelectMode = { mode -> selectedAiMode = mode },
                         workerUrl = workerUrl,
                         workerToken = workerToken,
+                        fingerprint = fingerprint,
+                        onFingerprintChange = { fingerprint = it; workerVerified = false },
                         workerStatus = workerStatus,
                         workerBusy = workerBusy,
                         workerVerified = workerVerified,
@@ -512,7 +518,9 @@ fun OobeRoute(
                                     workerStatus = resources.getString(R.string.oobe_status_not_found)
                                 } else {
                                     workerUrl = found.url
-                                    verifyWorker(found.url, workerToken)
+                                    workerToken = ""
+                                    fingerprint = ""
+                                    workerVerified = false
                                 }
                             }
                         },

@@ -54,7 +54,8 @@ import java.net.URI
 private data class PendingWorkerPairing(
     val url: String,
     val host: String,
-    val token: String
+    val token: String,
+    val fingerprint: String
 )
 
 class AppActivity : ComponentActivity() {
@@ -164,16 +165,15 @@ class AppActivity : ComponentActivity() {
                         title = { Text("Pair desktop worker?") },
                         text = {
                             Text(
-                                "Allow Yada Yada to send episode titles and audio URLs to:\n\n${pairing.host}\n\n(${pairing.url})"
+                                "Allow Yada Yada to send episode titles and audio URLs to:\n\n${pairing.host}\n\n(${pairing.url})\n\nCompare this SHA-256 with the PC before pairing.\n${pairing.fingerprint}"
                             )
                         },
                         confirmButton = {
                             Button(
                                 onClick = {
-                                    // Address and token first, then the mode: pairing always means
-                                    // the computer named in this dialog, never Yada Yada Cloud.
-                                    app.hushpod.automute.engine.HushCastPrefs.setDesktopWorkerUrl(this@AppActivity, pairing.url)
-                                    app.hushpod.automute.engine.HushCastPrefs.setDesktopWorkerToken(this@AppActivity, pairing.token)
+                                    app.hushpod.automute.engine.HushCastPrefs.pairWorker(
+                                        this@AppActivity, pairing.url, pairing.token, pairing.fingerprint
+                                    )
                                     app.hushpod.automute.engine.HushCastPrefs.setWorkerMode(
                                         this@AppActivity,
                                         app.hushpod.automute.engine.WorkerMode.SELF_HOSTED
@@ -385,18 +385,12 @@ class AppActivity : ComponentActivity() {
         intent.data = null
 
         val parsed = runCatching { URI(rawUrl) }.getOrNull()
-        val scheme = parsed?.scheme?.lowercase()
-        val host = parsed?.host?.trim().orEmpty()
-        if (parsed == null || host.isBlank() || scheme != "https" || parsed.rawUserInfo != null || parsed.rawQuery != null || parsed.rawFragment != null || token.isBlank()) {
-            pairingErrorMessage = "Pairing requires an HTTPS worker and a token."
+        val fingerprint = data.getQueryParameter("sha256")?.trim().orEmpty()
+        if (parsed == null || !app.hushpod.automute.desktop.DesktopWorkerClient.validPairing(rawUrl, token, fingerprint)) {
+            pairingErrorMessage = "Pairing requires an HTTPS worker, a token and a certificate fingerprint."
             return
         }
-
-        pendingPairing = PendingWorkerPairing(
-            url = rawUrl,
-            host = host,
-            token = token
-        )
+        pendingPairing = PendingWorkerPairing(rawUrl, parsed.host, token, fingerprint)
     }
 
     /**

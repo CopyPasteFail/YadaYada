@@ -1192,6 +1192,7 @@ fun SettingsHushCastPane(
                     .collectAsStateWithLifecycle(initialValue = HushCastPrefs.getWorkerMode(context))
                 var desktopUrl by remember { mutableStateOf(HushCastPrefs.getSelfHostedWorkerUrl(context)) }
                 var desktopToken by remember { mutableStateOf(HushCastPrefs.getSelfHostedWorkerToken(context)) }
+                var fingerprint by remember { mutableStateOf(HushCastPrefs.getDesktopWorkerFingerprint(context)) }
                 var desktopStatus by remember { mutableStateOf<String?>(null) }
                 var desktopBusy by remember { mutableStateOf(false) }
                 var autoDownloadMethod by remember { mutableStateOf(HushCastPrefs.getAutoDownloadMethod(context)) }
@@ -1240,14 +1241,12 @@ fun SettingsHushCastPane(
                                     Column {
                                         OutlinedTextField(
                                             value = desktopUrl,
-                                            onValueChange = { desktopUrl = it },
+                                            onValueChange = { desktopUrl = it.trim().trimEnd('/') },
                                             label = { Text("Worker URL (e.g. https://192.168.1.50:8765)") },
                                             singleLine = true,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .onFocusChanged { state ->
-                                                    if (!state.isFocused) HushCastPrefs.setSelfHostedWorkerUrl(context, desktopUrl)
-                                                }
+
                                         )
                                         Spacer(Modifier.height(8.dp))
                                         OutlinedTextField(
@@ -1258,9 +1257,15 @@ fun SettingsHushCastPane(
                                             visualTransformation = PasswordVisualTransformation(),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .onFocusChanged { state ->
-                                                    if (!state.isFocused) HushCastPrefs.setSelfHostedWorkerToken(context, desktopToken)
-                                                }
+
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        OutlinedTextField(
+                                            value = fingerprint,
+                                            onValueChange = { fingerprint = it.trim() },
+                                            label = { Text("Certificate SHA-256 from the PC") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true
                                         )
                                         Spacer(Modifier.height(10.dp))
                                         Row(
@@ -1276,7 +1281,8 @@ fun SettingsHushCastPane(
                                                         val found = app.hushpod.automute.desktop.DesktopWorkerDiscovery.discoverFirst(context)
                                                         if (found != null) {
                                                             desktopUrl = found.url
-                                                            HushCastPrefs.setDesktopWorkerUrl(context, found.url)
+                                                            fingerprint = ""
+                                                            desktopToken = ""
                                                             desktopStatus = "Found ${found.serviceName} at ${found.url}"
                                                         } else {
                                                             desktopStatus = "No Yada Yada worker found on local Wi-Fi."
@@ -1286,19 +1292,23 @@ fun SettingsHushCastPane(
                                                 }
                                             ) { Text("Discover") }
                                             Button(
-                                                enabled = !desktopBusy && desktopUrl.isNotBlank(),
+                                                enabled = !desktopBusy && app.hushpod.automute.desktop.DesktopWorkerClient.validPairing(desktopUrl, desktopToken, fingerprint),
                                                 onClick = {
                                                     desktopBusy = true
                                                     desktopStatus = "Connecting…"
+                                                    val url = desktopUrl
+                                                    val token = desktopToken
+                                                    val pin = fingerprint
                                                     scope.launch {
                                                         try {
-                                                            val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(desktopUrl, desktopToken)
+                                                            val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(url, token, pin)
                                                             val authErr = runCatching {
-                                                                app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(desktopUrl, desktopToken)
+                                                                app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(url, token, pin)
                                                             }.exceptionOrNull()
                                                             desktopStatus = if (authErr != null) {
                                                                 "Server reachable (${health.hostname}), but auth failed: ${authErr.message ?: authErr.javaClass.simpleName}"
                                                             } else {
+                                                                HushCastPrefs.pairWorker(context, url, token, pin)
                                                                 val modelNote = buildString {
                                                                     if (health.whisperModel.isNotBlank()) append(" • ${health.whisperModel}")
                                                                     if (health.chatModelReady) append(" • LLM Chat")

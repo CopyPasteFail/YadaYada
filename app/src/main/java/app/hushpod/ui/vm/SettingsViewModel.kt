@@ -58,10 +58,6 @@ enum class DeleteDownloadsAfterValues(
     NEVER(R.string.route_settings_downloads_and_storage_delete_downloads_after_value_never, -1)
 }
 
-interface ExportDatabaseState {
-    object Idle : ExportDatabaseState
-    data class Writing(val fileName: String) : ExportDatabaseState
-}
 
 interface RoamingWarningDialogState {
     object Hide : RoamingWarningDialogState
@@ -76,7 +72,6 @@ class SettingsViewModel(
 
     val avgUpdateRunDataUsage = mutableStateOf<Long?>(null)
 
-    val exportDatabaseState = mutableStateOf<ExportDatabaseState>(ExportDatabaseState.Idle)
 
     val updatePodcastsIntervalMinutesSliderState = mutableFloatStateOf(1f)
     val updatePodcastsIntervalMinutesTranslatedSliderState = mutableIntStateOf(60)
@@ -108,7 +103,10 @@ class SettingsViewModel(
         title: String
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            val file = ExportManager(db).exportAsOpml(context)
+            val (file, omitted) = ExportManager(db).exportAsOpml(context)
+            if (omitted > 0) kotlinx.coroutines.withContext(Dispatchers.Main) {
+                android.widget.Toast.makeText(context, "Skipped $omitted private or nonportable feeds", android.widget.Toast.LENGTH_LONG).show()
+            }
             shareFile(
                 context = context,
                 file = file,

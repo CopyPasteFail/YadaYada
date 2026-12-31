@@ -36,16 +36,19 @@ android {
             debugSymbolLevel = "FULL"
         }
 
-        val localProps = org.jetbrains.kotlin.konan.properties.Properties().apply {
-            val f = rootProject.file("local.properties")
-            if (f.exists()) f.inputStream().use { load(it) }
-        }
-        val piKey = localProps.getProperty("PODCAST_INDEX_API_KEY", "").ifBlank {
-            System.getenv("PODCAST_INDEX_API_KEY") ?: ""
-        }
-        val piSecret = localProps.getProperty("PODCAST_INDEX_API_SECRET", "").ifBlank {
-            System.getenv("PODCAST_INDEX_API_SECRET") ?: ""
-        }
+        val localProps =
+            org.jetbrains.kotlin.konan.properties.Properties().apply {
+                val f = rootProject.file("local.properties")
+                if (f.exists()) f.inputStream().use { load(it) }
+            }
+        val piKey =
+            localProps.getProperty("PODCAST_INDEX_API_KEY", "").ifBlank {
+                System.getenv("PODCAST_INDEX_API_KEY") ?: ""
+            }
+        val piSecret =
+            localProps.getProperty("PODCAST_INDEX_API_SECRET", "").ifBlank {
+                System.getenv("PODCAST_INDEX_API_SECRET") ?: ""
+            }
         buildConfigField("String", "PODCAST_INDEX_API_KEY", "\"$piKey\"")
         buildConfigField("String", "PODCAST_INDEX_API_SECRET", "\"$piSecret\"")
         androidResources {
@@ -72,7 +75,7 @@ android {
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
             buildConfigField("boolean", "DEV_TOOLS", "false")
         }

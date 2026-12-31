@@ -118,6 +118,7 @@ class PodcastUpdateWork(
                                         .insertAllAndUpdateNewEpisodesCount(
                                             podcast.origin, *candidateEpisodes.toTypedArray()
                                         )
+                                    app.hushpod.backup.restoreAfterRefresh(context, db, origin)
                                     newEpisodes.addAndGet(inserted.size)
 
                                     db.updateKnownEpisodeMetadata(

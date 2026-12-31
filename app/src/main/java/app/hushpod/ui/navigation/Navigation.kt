@@ -44,7 +44,6 @@ import app.hushpod.ui.route.library.LibraryRoute
 import app.hushpod.ui.route.licenses.LicensesRoute
 import app.hushpod.ui.route.list.ListRoute
 import app.hushpod.ui.route.oobe.OobeRoute
-import app.hushpod.ui.route.restore.RestoreRoute
 import app.hushpod.ui.route.settings.SettingsRoute
 import app.hushpod.ui.route.settings.pane.SettingsScannerKey
 import app.hushpod.ui.scanner.ScannerRoute
@@ -88,8 +87,6 @@ data object AddPodcast : PodiumNavKey(showNavBar = false, showMediaPlayer = fals
 data object Settings : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
 @Serializable
 data object Licenses : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
-@Serializable
-data object Restore : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
 
 @Serializable
 data class OpmlImporting(val initialUri: String? = null) : PodiumNavKey(showNavBar = false, showMediaPlayer = false)
@@ -356,9 +353,6 @@ fun Navigation(
                     }
                 }
 
-                is Restore -> NavEntry(key) {
-                    RestoreRoute()
-                }
 
                 is OpmlImporting -> NavEntry(key) {
                     OpmlImportingRoute(

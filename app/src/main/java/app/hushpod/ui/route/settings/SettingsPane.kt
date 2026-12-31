@@ -5,7 +5,6 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import app.hushpod.ui.component.common.BackButton
 import app.hushpod.ui.navigation.OpmlImporting
-import app.hushpod.ui.navigation.Restore
 import app.hushpod.ui.route.settings.pane.SettingsAndroidAutoKey
 import app.hushpod.ui.route.settings.pane.SettingsAndroidAutoPane
 import app.hushpod.ui.route.settings.pane.SettingsAppearanceKey
@@ -61,10 +60,6 @@ fun SettingsPane(
                     NavigationIcon()
                 },
 
-                onRestore = {
-                    onClose()
-                    backStack.add(Restore)
-                },
                 onOpmlImport = {
                     onClose()
                     backStack.add(OpmlImporting())

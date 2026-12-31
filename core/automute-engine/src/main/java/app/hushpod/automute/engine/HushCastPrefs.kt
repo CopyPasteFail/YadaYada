@@ -276,6 +276,17 @@ object HushCastPrefs {
     fun getSelfHostedWorkerUrl(context: Context): String =
         prefs(context).getString(KEY_DESKTOP_URL, "").orEmpty()
 
+    fun pairWorker(context: Context, url: String, token: String, fingerprint: String) {
+        require(app.hushpod.automute.desktop.DesktopWorkerClient.validPairing(url, token, fingerprint))
+        val encrypted = requireNotNull(encryptToken(token.trim())) { "Could not save worker credentials" }
+        prefs(context).edit()
+            .putString(KEY_DESKTOP_URL, url)
+            .putString(KEY_DESKTOP_FINGERPRINT, fingerprint)
+            .putString(KEY_DESKTOP_TOKEN_ENC, encrypted)
+            .remove(KEY_DESKTOP_TOKEN_LEGACY)
+            .apply()
+    }
+
     fun setSelfHostedWorkerUrl(context: Context, url: String) {
         prefs(context).edit().putString(KEY_DESKTOP_URL, url.trim().trimEnd('/')).apply()
     }
