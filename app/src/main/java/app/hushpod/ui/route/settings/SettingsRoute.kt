@@ -148,8 +148,8 @@ fun SettingsRoute(
                     val modelsReady = remember { app.hushpod.automute.engine.ModelManager(context).areAllModelsReady() }
                     // Same wording as the Yada Yada page's status: name the worker that's in use.
                     val whereLabel = when {
-                        workerConfigured && app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context) ==
-                        workerConfigured -> "BYO Desktop / Modal"
+
+                        workerConfigured -> "Paired computer"
                         modelsReady -> "This phone"
                         else -> null
                     }

@@ -1,6 +1,10 @@
 package app.hushpod.background.work
 
 import android.content.Context
+import app.hushpod.automute.dsp.AdPolicyMode
+import app.hushpod.automute.storage.AutoMuteDatabase
+import app.hushpod.scanner.StationPortabilityManager
+import kotlinx.coroutines.flow.first
 import android.util.Log
 import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
@@ -103,15 +107,21 @@ class PodcastEpisodeDownloadWork(
                 db.podcastEpisodeDownloads()
                     .setState(episodeId, PodcastEpisodeDownloadState.DOWNLOADING.value)
 
-                // One meaning for the worker switch: switched on AND an address set.
-                val disableAutoProcess = !forceReprocess && reprocessStage == null &&
-                    app.hushpod.SettingsRepository(context).hushCast
-                        .isPodcastDisableAutoProcess(episode.origin)
-                val effectiveDownloadMethod = if (disableAutoProcess) {
-                    app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS
-                } else {
-                    downloadMethod
-                }
+                val settings = app.hushpod.SettingsRepository(context).hushCast
+                val adOverride = AutoMuteDatabase.getInstance(context).dao().getPodcastAdPolicy(episode.origin)
+                val adMode = AdPolicyMode.entries.find { it.name == adOverride?.policyMode }
+                    ?: settings.adPolicyMode.first()
+                val wordMuting = settings.podcastWordMuting(episode.origin).first()
+                    ?: settings.wordMutingEnabled.first()
+                val privateFeed = podcastModel == null || StationPortabilityManager.isPrivatePodcast(podcastModel) ||
+                    !canSendMediaLinks(episode.audioUrl, episode.transcriptUrl, episode.chaptersUrl)
+                val effectiveDownloadMethod = downloadAnalysisMethod(
+                    requested = downloadMethod,
+                    disabled = settings.isPodcastDisableAutoProcess(episode.origin),
+                    adMode = adMode,
+                    wordMuting = wordMuting,
+                    privateFeed = privateFeed,
+                )
                 val workerActive = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context)
                 val workerUrl = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerUrl(context)
                 val workerToken = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context)

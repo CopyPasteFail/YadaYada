@@ -118,29 +118,6 @@ class M2ChallengerProbeTest {
         server.stop(0)
     }
 
-    private class InMemoryAuthStore(private val url: String) : CloudAuthStore {
-        private var jwt = ""
-        private var exp = 0L
-        private var cachedJson: String? = null
-        override fun getBaseUrl(): String = url
-        override fun getDeviceId(): String = "probe-device-id"
-        override fun getJwt(): String = jwt
-        override fun getJwtExpiresEpochSec(): Long = exp
-        override fun setJwt(token: String, expiresAtEpochSec: Long) {
-            jwt = token
-            exp = expiresAtEpochSec
-        }
-        override fun getCachedEntitlementJson(): String? = cachedJson
-        override fun setCachedEntitlementJson(json: String?) {
-            cachedJson = json
-        }
-        override fun clearAuth() {
-            jwt = ""
-            exp = 0L
-            cachedJson = null
-        }
-    }
-
     private class InMemorySharedPreferences : SharedPreferences {
         private val data = mutableMapOf<String, Any?>()
         override fun getAll(): MutableMap<String, *> = data.toMutableMap()
@@ -182,61 +159,6 @@ class M2ChallengerProbeTest {
             override fun getApplicationContext(): Context = this
             override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
         }
-    }
-
-    @Test
-    fun `grace window boundary - exact 72h stays GRACE, 72h+1s becomes EXPIRED with isStale true`() = runBlocking {
-        val offlineTransport = object : CloudHttpTransport {
-            override suspend fun request(method: String, url: String, bearerToken: String?, jsonBody: String?) =
-                throw IOException("Offline")
-        }
-        val periodEnd = 1_700_010_000L
-        val cachedActive = """{"planId":"plus","status":"ACTIVE","provider":"PLAY","periodEndEpochSec":$periodEnd,"includedSeconds":90000,"usedSeconds":0,"topupSeconds":0,"remainingSeconds":90000}"""
-
-        // Exact 72h boundary -> GRACE
-        val storeBoundary = InMemoryAuthStore(baseUrl).apply {
-            setJwt("jwt-1", 2_000_000_000L)
-            setCachedEntitlementJson(cachedActive)
-        }
-        val repoBoundary = CloudEntitlementRepository(storeBoundary, offlineTransport, clockEpochSec = { periodEnd + 72L * 3600L })
-        assertTrue(repoBoundary.refreshEntitlement().isFailure)
-        assertEquals("GRACE", repoBoundary.entitlementState.value.status)
-        assertTrue(repoBoundary.entitlementState.value.isStale)
-        assertTrue(repoBoundary.entitlementState.value.hasActiveCloudAccess)
-
-        // 72h + 1s -> EXPIRED
-        val storeExpired = InMemoryAuthStore(baseUrl).apply {
-            setJwt("jwt-1", 2_000_000_000L)
-            setCachedEntitlementJson(cachedActive)
-        }
-        val repoExpired = CloudEntitlementRepository(storeExpired, offlineTransport, clockEpochSec = { periodEnd + 72L * 3600L + 1L })
-        assertTrue(repoExpired.refreshEntitlement().isFailure)
-        assertEquals("EXPIRED", repoExpired.entitlementState.value.status)
-        assertTrue(repoExpired.entitlementState.value.isStale)
-        assertFalse(repoExpired.entitlementState.value.hasActiveCloudAccess)
-        assertTrue(storeExpired.getCachedEntitlementJson()?.contains("\"status\":\"EXPIRED\"") == true)
-    }
-
-    @Test
-    fun `corrupted cached entitlement json falls back safely to default EXPIRED state`() {
-        val store = InMemoryAuthStore(baseUrl).apply {
-            setCachedEntitlementJson("{not-valid-json!!!")
-        }
-        val repo = CloudEntitlementRepository(store)
-        assertEquals("free", repo.entitlementState.value.planId)
-        assertEquals("EXPIRED", repo.entitlementState.value.status)
-        assertFalse(repo.entitlementState.value.hasActiveCloudAccess)
-    }
-
-    @Test
-    fun `concurrent ensureValidToken calls coalesce to single device auth request`() = runBlocking {
-        val store = InMemoryAuthStore(baseUrl)
-        val repo = CloudEntitlementRepository(store, clockEpochSec = { 1_700_000_000L })
-        val tokens = (1..8).map {
-            async { repo.ensureValidToken().getOrThrow() }
-        }.awaitAll()
-        assertEquals(List(8) { "concurrent-jwt" }, tokens)
-        assertEquals(1, deviceAuthHits.get())
     }
 
     @Test

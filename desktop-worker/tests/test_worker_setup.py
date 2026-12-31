@@ -249,7 +249,9 @@ def test_launchd_plist_has_keepalive_logs_and_env(tmp_path: Path) -> None:
     assert "/opt/homebrew/bin" in env["PATH"] and env["PYTHONUNBUFFERED"] == "1" and env["HUSHCAST_MAX"] == "1"
     assert plist["WorkingDirectory"] == str(tmp_path)
 
-    unit = cli.build_systemd_unit(args, tmp_path)
+    # Test the Linux unit with POSIX paths even when pytest runs on Windows.
+    args[-1] = "/home/user/.hushpod-worker"
+    unit = cli.build_systemd_unit(args, Path(args[-1]))
     assert "Restart=always" in unit and f"ExecStart={' '.join(args)}" in unit
 
 

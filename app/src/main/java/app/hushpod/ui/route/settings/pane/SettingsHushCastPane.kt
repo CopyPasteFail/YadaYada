@@ -452,7 +452,7 @@ fun SettingsHushCastPane(
                     .collectAsStateWithLifecycle(initialValue = HushCastPrefs.getWorkerMode(context))
                 val workerConfigured = HushCastPrefs.isWorkerActive(context)
                 val whereLabel = when {
-                    workerConfigured -> "BYO Desktop / Modal"
+                    workerConfigured -> "Paired computer"
                     modelsReady -> "Processing: On this Phone"
                     else -> null
                 }
@@ -1224,7 +1224,7 @@ fun SettingsHushCastPane(
                                     Text(
                                         text = when (workerMode) {
                                             WorkerMode.OFF -> "Runs privately on your phone using local AI models (~520 MB)."
-                                            WorkerMode.SELF_HOSTED -> "Connect your own desktop or Modal worker over Wi-Fi or HTTPS."
+                                            WorkerMode.SELF_HOSTED -> "Connect a computer on your home Wi-Fi over HTTPS."
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1479,7 +1479,7 @@ fun SettingsHushCastPane(
                                 },
                                 icon = { Icon(Icons.Rounded.Shield, contentDescription = null) },
                                 label = "Wait for filtering before playing",
-                                description = "Holds playback until the current section is processed (works with on-device and cloud).",
+                                description = "Holds playback until the current section is processed (works with phone and desktop).",
                                 index = pos.index,
                                 count = pos.count
                             )
@@ -1522,7 +1522,7 @@ fun SettingsHushCastPane(
                                 },
                                 icon = { Icon(Icons.Rounded.Code, contentDescription = null) },
                                 label = "Developer mode",
-                                description = "Show timeline export, diagnostic logs, and stage-specific cloud reprocessing",
+                                description = "Show timeline export, diagnostic logs, and stage-specific desktop reprocessing",
                                 index = pos.index,
                                 count = pos.count
                             )

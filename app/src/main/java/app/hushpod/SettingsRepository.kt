@@ -1013,7 +1013,7 @@ class SettingsRepository(val context: Context) {
 
     inner class HushPod {
         val wordMutingEnabled: Flow<Boolean> = dataStore.data.map { preferences ->
-            preferences[SettingsKeys.HUSHCAST_WORD_MUTING_ENABLED] ?: true
+            preferences[SettingsKeys.HUSHCAST_WORD_MUTING_ENABLED] ?: false
         }
 
         suspend fun setWordMutingEnabled(enabled: Boolean) = dataStore.edit { preferences ->
@@ -1148,7 +1148,7 @@ class SettingsRepository(val context: Context) {
         }
 
         val autoDownloadUpNext: Flow<Boolean> = dataStore.data.map { preferences ->
-            preferences[SettingsKeys.HUSHCAST_AUTO_DOWNLOAD_UP_NEXT] ?: true
+            preferences[SettingsKeys.HUSHCAST_AUTO_DOWNLOAD_UP_NEXT] ?: false
         }
 
         suspend fun setAutoDownloadUpNext(enabled: Boolean) = dataStore.edit { preferences ->
