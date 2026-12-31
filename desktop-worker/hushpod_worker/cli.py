@@ -10,6 +10,7 @@ import shlex
 import shutil
 import socket
 import ssl
+import subprocess
 import sys
 import tempfile
 import time
@@ -190,31 +191,52 @@ def _prefetch_speaker_model(models_dir: Path, verifier: ModelVerifier) -> None:
 
 
 def _run_smoke_test(backend: LocalMlBackend) -> bool:
-    """Runs a quick 10s silent-WAV inference smoke test (V21)."""
+    """Run Windows speech through the same transcription and ad classifier used for episodes."""
     import wave
-    import numpy as np
 
     try:
-        with tempfile.TemporaryDirectory(prefix="hushcast_smoke_") as td:
-            wav_path = Path(td) / "smoke10s.wav"
-            samples = np.zeros(16000 * 10, dtype=np.int16)
-            with wave.open(str(wav_path), "wb") as wf:
-                wf.setnchannels(1)
-                wf.setsampwidth(2)
-                wf.setframerate(16000)
-                wf.writeframes(samples.tobytes())
+        with tempfile.TemporaryDirectory(prefix="yadayada_") as td:
+            wav_path = Path(td) / "smoke.wav"
+            if platform.system() == "Windows":
+                # System.Speech uses the local Windows voice. No audio or text goes to a service.
+                subprocess.run(
+                    [
+                        "powershell.exe",
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Speech; "
+                        "$voice = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+                        "$voice.SetOutputToWaveFile($env:YADA_WAV); "
+                        "$voice.Speak('Welcome back to our weekly podcast. Today we are learning about the ocean. "
+                        "This episode is brought to you by our sponsor. Visit our website and use the discount code "
+                        "for twenty percent off your first order. Now let us return to the story of the ocean.'); "
+                        "$voice.Dispose()",
+                    ],
+                    env={**os.environ, "YADA_WAV": str(wav_path)},
+                    check=True,
+                    timeout=60,
+                )
+            else:
+                with wave.open(str(wav_path), "wb") as wf:
+                    wf.setnchannels(1)
+                    wf.setsampwidth(2)
+                    wf.setframerate(16000)
+                    wf.writeframes(bytes(16000 * 10 * 2))
             bundle = backend.analyze(
                 audio_path=wav_path,
-                file_sha256="smoke",
+                file_sha256=_sha256_file(wav_path),
                 episode_id="smoke",
                 feed_transcript_raw=None,
                 feed_transcript_mime="",
                 on_progress=lambda *_args: None,
             )
+            if platform.system() == "Windows" and (len(bundle.wordIndexBlob.words) < 8 or not backend.models_loaded()):
+                raise RuntimeError("The speech test did not exercise transcription, embedding and ad tagging")
             print(f"  [OK] Smoke test passed ({bundle.analysisDurationMs} ms, model={bundle.whisperModel})")
             return True
     except Exception as exc:
-        print(f"  [WARN] Smoke test skipped/failed: {exc}")
+        print(f"  [WARN] Smoke test failed: {exc}")
         return False
 
 
@@ -340,7 +362,8 @@ def _run_setup(data_dir: Path, ad_tagger_onnx: Optional[Path], profile: str, ski
     if not skip_smoke and not _run_smoke_test(backend):
         return 1
     ensure_certificate(data_dir)
-    _print_service_snippet(data_dir, 8765)
+    if not skip_smoke:
+        _print_service_snippet(data_dir, 8765)
     return 0
 
 

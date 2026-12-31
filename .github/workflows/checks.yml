@@ -123,6 +123,16 @@ jobs:
           uv sync --locked --extra ml --extra dev --no-build-package llama-cpp-python
           uv run --no-sync python -c "import av, llama_cpp, onnxruntime, pywhispercpp.model"
 
+      - name: Test real CPU transcription and ad tagging with Windows speech
+        if: runner.os == 'Windows' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP ffmpeg.zip
+          Invoke-WebRequest 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip' -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd') { throw 'Unexpected FFmpeg archive' }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          $env:PATH = "$env:RUNNER_TEMP\ffmpeg-9.1-essentials_build\bin;$env:PATH"
+          uv run --no-sync hushpod-worker setup --profile fast
+
   security:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

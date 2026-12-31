@@ -300,14 +300,14 @@ fun SettingsAppearancePane(
                                     selected = selected,
                                     onClick = {
                                         selectedIconId = icon.id
-                                            AppIconManager.applyIcon(context, icon)
-                                            if (matchThemeToIcon) {
-                                                scope.launch {
-                                                    appearance.setCustomSeedColor(icon.themeSeedColorHex)
-                                                    appearance.setColorPalette(AppColorPalette.CUSTOM)
-                                                    appearance.setEnableDynamicColors(false)
-                                                }
+                                        AppIconManager.applyIcon(context, icon)
+                                        if (matchThemeToIcon) {
+                                            scope.launch {
+                                                appearance.setCustomSeedColor(icon.themeSeedColorHex)
+                                                appearance.setColorPalette(AppColorPalette.CUSTOM)
+                                                appearance.setEnableDynamicColors(false)
                                             }
+                                        }
                                     }
                                 )
                             }

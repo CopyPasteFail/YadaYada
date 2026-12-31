@@ -127,7 +127,9 @@ class PodcastEpisodeDownloadWork(
                 val workerToken = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context)
                 val shouldTryDesktop = when (effectiveDownloadMethod) {
                     app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP,
-                    app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO -> workerActive
+                    app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO ->
+                        workerActive && workerToken.isNotBlank() &&
+                            (podcastLanguage.isBlank() || podcastLanguage.substringBefore('-').substringBefore('_').equals("en", true))
                     app.hushpod.automute.engine.DownloadAnalysisMethod.ON_DEVICE,
                     app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS -> false
                 }
@@ -461,7 +463,7 @@ class PodcastEpisodeDownloadWork(
             var earlyAudioDeferred: kotlinx.coroutines.Deferred<Boolean>? = null
             var earlyAudioSha: String? = null
             var queueTicker: kotlinx.coroutines.Job? = null
-            // V15/V20: the worker's health (version, Modal or Mac, queue).  Read from a 10-minute
+            // Read the worker health from a 10-minute
             // cache, started before the job is submitted; detached so a slow answer never holds up
             // this work's completion.
             val healthRef = java.util.concurrent.atomic.AtomicReference<app.hushpod.automute.desktop.DesktopHealthResponse?>(null)
@@ -585,7 +587,7 @@ class PodcastEpisodeDownloadWork(
                     val health = knownHealth()
                     return app.hushpod.automute.desktop.DesktopWorkerStatusText.queuedLabel(
                         queuedForMs = System.currentTimeMillis() - since,
-                        isCloud = health?.isCloud ?: workerUrl.contains("modal.run", ignoreCase = true),
+                        isCloud = false,
                         jobQueuePosition = lastJobQueuePosition,
                         healthQueuePosition = health?.queuePosition
                     )

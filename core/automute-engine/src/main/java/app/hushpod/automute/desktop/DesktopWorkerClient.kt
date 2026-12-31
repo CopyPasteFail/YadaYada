@@ -600,7 +600,7 @@ object DesktopWorkerClient {
             conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
         }
         conn.instanceFollowRedirects = false
-        conn.connectTimeout = timeoutMs.coerceAtMost(20_000)
+        conn.connectTimeout = timeoutMs.coerceAtMost(4_000)
         conn.readTimeout = timeoutMs
         if (token.isNotBlank()) {
             conn.setRequestProperty("Authorization", "Bearer $token")
