@@ -235,8 +235,8 @@ def _run_smoke_test(backend: LocalMlBackend) -> bool:
                 raise RuntimeError("The speech test did not exercise transcription, embedding and ad tagging")
             print(f"  [OK] Smoke test passed ({bundle.analysisDurationMs} ms, model={bundle.whisperModel})")
             return True
-    except Exception as exc:
-        print(f"  [WARN] Smoke test failed: {exc}")
+    except Exception:
+        logging.exception("Worker inference failed")
         return False
 
 
@@ -535,6 +535,8 @@ def main() -> None:
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
         datefmt="%H:%M:%S",
     )
+
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
     if len(sys.argv) > 1 and sys.argv[1] == "setup":
         setup_parser = argparse.ArgumentParser(prog="hushpod-worker setup")
