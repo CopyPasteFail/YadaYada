@@ -339,8 +339,45 @@ def _run_setup(data_dir: Path, ad_tagger_onnx: Optional[Path], profile: str, ski
         return 1
     if not skip_smoke and not _run_smoke_test(backend):
         return 1
+    ensure_certificate(data_dir)
     _print_service_snippet(data_dir, 8765)
     return 0
+
+
+def ensure_certificate(directory: Path) -> None:
+    """Keep the worker identity stable across restarts and model upgrades."""
+    from datetime import datetime, timedelta, timezone
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    cert = directory / "cert.pem"
+    key = directory / "key.pem"
+    if cert.exists() or key.exists():
+        tls_options(cert, key)
+        return
+    now = datetime.now(timezone.utc)
+    private = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "Yada Yada worker")])
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(private.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=5))
+        .not_valid_after(now + timedelta(days=730))
+        .sign(private, hashes.SHA256())
+    )
+    with key.open("xb") as out:
+        key.chmod(0o600)
+        out.write(
+            private.private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+            )
+        )
+    cert.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
 
 
 def cert_sha256_fingerprint(cert_path: Path) -> str:
@@ -379,15 +416,19 @@ def _run_pair(data_dir: Path, port: int, cli_token: Optional[str], tls_cert: Opt
     if not lan_ips:
         print("Could not detect a non-loopback LAN IPv4 address.")
         return 1
-    scheme = "https" if tls_cert else "http"
+    tls_cert = tls_cert or data_dir / "cert.pem"
+    if not tls_cert.is_file():
+        print("Run setup first to create the worker certificate.")
+        return 1
+    fingerprint = cert_sha256_fingerprint(tls_cert)
+    scheme = "https"
     primary_url = f"{scheme}://{lan_ips[0]}:{port}"
-    print(f"HushPod Worker Pairing (v{__version__})")
+    print(f"Yada Yada Worker Pairing (v{__version__})")
     for ip in lan_ips:
         print(f"  Candidate URL: {scheme}://{ip}:{port}")
     print(f"  Pairing Token: {token}")
-    if tls_cert:
-        print(f"  TLS SHA-256:   {cert_sha256_fingerprint(tls_cert)}")
-    print_pairing_qr(primary_url, token)
+    print(f"  TLS SHA-256:   {fingerprint}")
+    print_pairing_qr(primary_url, token, fingerprint)
     return 0
 
 
@@ -474,7 +515,7 @@ def main() -> None:
 
     if len(sys.argv) > 1 and sys.argv[1] == "setup":
         setup_parser = argparse.ArgumentParser(prog="hushpod-worker setup")
-        setup_parser.add_argument("--data-dir", type=Path, default=Path.home() / ".hushpod-worker")
+        setup_parser.add_argument("--data-dir", type=Path, default=Path.home() / ".yadayada-worker")
         setup_parser.add_argument("--ad-tagger-onnx", type=Path, default=None)
         setup_parser.add_argument(
             "--profile",
@@ -488,7 +529,7 @@ def main() -> None:
 
     if len(sys.argv) > 1 and sys.argv[1] == "pair":
         pair_parser = argparse.ArgumentParser(prog="hushpod-worker pair")
-        pair_parser.add_argument("--data-dir", type=Path, default=Path.home() / ".hushpod-worker")
+        pair_parser.add_argument("--data-dir", type=Path, default=Path.home() / ".yadayada-worker")
         pair_parser.add_argument("--port", type=int, default=8765)
         pair_parser.add_argument("--token", default=None)
         pair_parser.add_argument(
@@ -500,13 +541,13 @@ def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == "health-check":
         raise SystemExit(_run_health_check(sys.argv[2:]))
 
-    parser = argparse.ArgumentParser(description="HushPod Desktop Companion Worker")
+    parser = argparse.ArgumentParser(description="Yada Yada Desktop Worker")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
         "--data-dir",
         type=Path,
-        default=Path.home() / ".hushpod-worker",
+        default=Path.home() / ".yadayada-worker",
         help="Directory for cached episodes, models, and pairing token",
     )
     parser.add_argument(
@@ -566,6 +607,12 @@ def main() -> None:
         )
         return
 
+    if not ssl_kwargs and not (args.data_dir / "cert.pem").is_file():
+        parser.error("Run setup first to generate a certificate, or supply --tls-cert and --tls-key")
+    if not ssl_kwargs:
+        ssl_kwargs = tls_options(args.data_dir / "cert.pem", args.data_dir / "key.pem")
+    if args.insecure_no_auth and args.host not in ("127.0.0.1", "::1", "localhost"):
+        parser.error("Only loopback can run without authentication")
     token: Optional[str] = None
     if not args.insecure_no_auth:
         token = _load_or_create_token(args.data_dir, args.token)

@@ -338,3 +338,18 @@ def test_windows_setup_uses_task_scheduler(tmp_path, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "Task Scheduler" in output and "--tls-cert" in output
     assert "systemd" not in output
+
+
+def test_pairing_includes_persistent_certificate(tmp_path, monkeypatch, capsys):
+    import ssl
+
+    cli.ensure_certificate(tmp_path)
+    fingerprint = cli.cert_sha256_fingerprint(tmp_path / "cert.pem")
+    cli.ensure_certificate(tmp_path)
+    ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(tmp_path / "cert.pem", tmp_path / "key.pem")
+    monkeypatch.setattr(cli, "get_lan_ips", lambda: ["192.168.10.8"])
+    assert cli._run_pair(tmp_path, 8765, "test token") == 0
+    output = capsys.readouterr().out
+    assert "https://192.168.10.8:8765" in output
+    assert "token=test%20token&sha256=" + fingerprint.replace(":", "") in output
+    assert "yadayada://pair" in output
