@@ -1,19 +1,24 @@
 package app.hushpod.ui.route.library
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.AppBarWithSearch
@@ -29,10 +34,17 @@ import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,10 +58,19 @@ import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.ui.component.common.CommonSearchInputField
 import app.hushpod.ui.component.layout.InfoLayout
 import app.hushpod.ui.component.model.PodcastCard
+import app.hushpod.ui.component.model.PodcastPreviewCard
 import app.hushpod.ui.component.model.episode.PodcastEpisodeListItem
+import app.hushpod.ui.dialog.bottomsheet.PodcastPreviewBottomSheet
 import app.hushpod.ui.helper.LocalDatabase
+import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.vm.library.LibraryGlobalSearchState
 import app.hushpod.ui.vm.library.LibrarySearchState
 import app.hushpod.ui.vm.library.LibrarySearchViewModel
+import app.hushpod.utils.getCountryCode
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -64,12 +85,60 @@ fun LibrarySearch(
     actions: @Composable (RowScope.() -> Unit)? = null,
 
     onClickPodcast: (origin: String) -> Unit,
-    onClickEpisode: (episode: PodcastEpisodeModel) -> Unit
+    onClickEpisode: (episode: PodcastEpisodeModel) -> Unit,
+    onClickDiscover: () -> Unit = {},
+    reopenOnReturn: Boolean = true
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val settingsRepository = LocalSettingsRepository.current
+    val disableAppleApi by settingsRepository.privacy.disableApplePodcastsApi.collectAsState(false)
+    val defaultCountryCode = remember { getCountryCode(context) }
+    val countryCode by settingsRepository.behavior.getDiscoverCountryCode(defaultCountryCode)
+        .collectAsState(defaultCountryCode)
 
     val db = LocalDatabase.current
     val vm = viewModel { LibrarySearchViewModel(db) }
+    var directFeedUrl by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        if (reopenOnReturn && vm.reopenSearchOnReturn) {
+            vm.reopenSearchOnReturn = false
+            if (textFieldState.text.isEmpty() && vm.lastQuery.isNotEmpty()) {
+                textFieldState.edit {
+                    replace(0, length, vm.lastQuery)
+                }
+            }
+            if (searchBarState.currentValue != SearchBarValue.Expanded) {
+                searchBarState.animateToExpanded()
+            }
+        }
+    }
+
+    // Instant local search as the user types
+    LaunchedEffect(searchBarState.currentValue) {
+        if (searchBarState.currentValue == SearchBarValue.Expanded) {
+            snapshotFlow { textFieldState.text.toString() }
+                .distinctUntilChanged()
+                .collectLatest { query ->
+                    vm.lastQuery = query
+                    vm.search(query)
+                }
+        }
+    }
+
+    // Debounced global Discover search in parallel
+    @OptIn(FlowPreview::class)
+    LaunchedEffect(searchBarState.currentValue, countryCode, disableAppleApi) {
+        if (searchBarState.currentValue == SearchBarValue.Expanded) {
+            snapshotFlow { textFieldState.text.toString() }
+                .debounce(300L)
+                .distinctUntilChanged()
+                .collectLatest { query ->
+                    vm.searchGlobal(query, countryCode, disableAppleApi)
+                }
+        }
+    }
 
     fun dismiss(
         after: () -> Unit
@@ -114,19 +183,61 @@ fun LibrarySearch(
         ) {
             SearchContent(
                 vm = vm,
+                queryText = textFieldState.text.toString(),
+                onAddRssUrl = { url -> directFeedUrl = url },
                 onClickPodcast = {
+                    if (reopenOnReturn) {
+                        vm.lastQuery = textFieldState.text.toString()
+                        vm.reopenSearchOnReturn = true
+                    }
                     dismiss {
                         onClickPodcast(it)
                     }
                 },
                 onClickEpisode = {
+                    if (reopenOnReturn) {
+                        vm.lastQuery = textFieldState.text.toString()
+                        vm.reopenSearchOnReturn = true
+                    }
                     dismiss {
                         onClickEpisode(it)
+                    }
+                },
+                onClickDiscover = {
+                    dismiss {
+                        onClickDiscover()
                     }
                 }
             )
         }
     }
+
+    directFeedUrl?.let { url ->
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { directFeedUrl = null }
+        ) {
+            Box(modifier = Modifier.fillMaxSize(0.85f)) {
+                app.hushpod.ui.view.model.AddPodcastView(
+                    predefinedUrl = url,
+                    onBack = { origin ->
+                        directFeedUrl = null
+                        dismiss {
+                            onClickPodcast(origin)
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    PodcastPreviewBottomSheet(
+        state = vm.previewBottomSheetState,
+        onOpenPodcast = {
+            dismiss {
+                onClickPodcast(it.origin)
+            }
+        }
+    )
 }
 
 /**
@@ -138,6 +249,7 @@ fun LibrarySearch(
 fun LibrarySearchRoute(
     onClickPodcast: (origin: String) -> Unit,
     onClickEpisode: (episode: PodcastEpisodeModel) -> Unit,
+    onClickDiscover: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
@@ -161,7 +273,9 @@ fun LibrarySearchRoute(
                     app.hushpod.ui.component.common.BackButton { onBack() }
                 },
                 onClickPodcast = onClickPodcast,
-                onClickEpisode = onClickEpisode
+                onClickEpisode = onClickEpisode,
+                onClickDiscover = onClickDiscover,
+                reopenOnReturn = false
             )
         }
     ) { inset ->
@@ -177,8 +291,11 @@ fun LibrarySearchRoute(
 @Composable
 private fun SearchContent(
     vm: LibrarySearchViewModel,
+    queryText: String,
+    onAddRssUrl: (String) -> Unit,
     onClickPodcast: (origin: String) -> Unit,
-    onClickEpisode: (episode: PodcastEpisodeModel) -> Unit
+    onClickEpisode: (episode: PodcastEpisodeModel) -> Unit,
+    onClickDiscover: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -188,8 +305,8 @@ private fun SearchContent(
         androidx.compose.runtime.derivedStateOf { playerVm.queue.toHashSet() }
     }
     val desktopUrl = androidx.compose.runtime.remember(context) {
-        // Transcript search needs the worker switched on, not just an address saved.
-        if (app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context)) app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerUrl(context) else ""
+        val active = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context)
+        if (active) app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerUrl(context) else ""
     }
     val desktopToken = androidx.compose.runtime.remember(context) {
         app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context)
@@ -201,7 +318,48 @@ private fun SearchContent(
         androidx.compose.runtime.mutableStateOf<List<app.hushpod.automute.desktop.DesktopSearchHit>>(emptyList())
     }
 
+    val trimmedQuery = queryText.trim()
+    val looksLikeUrl = trimmedQuery.startsWith("http://", ignoreCase = true) ||
+        trimmedQuery.startsWith("https://", ignoreCase = true)
+
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+        if (looksLikeUrl) {
+            androidx.compose.material3.Surface(
+                onClick = { onAddRssUrl(trimmedQuery) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    androidx.compose.material3.Icon(
+                        imageVector = Icons.Rounded.Explore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    androidx.compose.foundation.layout.Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Add this feed",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Text(
+                            text = trimmedQuery,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
         if (desktopUrl.isNotBlank()) {
             androidx.compose.material3.Surface(
                 modifier = Modifier
@@ -300,8 +458,11 @@ private fun SearchContent(
             is LibrarySearchState.Done -> {
                 val podcastsPager = state.podcastsPager.collectAsLazyPagingItems()
                 val episodesPager = state.episodesPager.collectAsLazyPagingItems()
+                val globalState = vm.globalState.value
+                val hasGlobal = globalState is LibraryGlobalSearchState.Loading ||
+                    (globalState is LibraryGlobalSearchState.Done && globalState.results.isNotEmpty())
 
-                val isEmpty = (podcastsPager.itemCount == 0 && episodesPager.itemCount == 0)
+                val isEmpty = (podcastsPager.itemCount == 0 && episodesPager.itemCount == 0 && !hasGlobal)
                         && (podcastsPager.loadState.isIdle && episodesPager.loadState.isIdle)
 
                 AnimatedContent(
@@ -359,6 +520,103 @@ private fun SearchContent(
                                     item {
                                         Spacer(Modifier.height(16.dp))
                                     }
+                                }
+
+                                when (globalState) {
+                                    is LibraryGlobalSearchState.Loading -> {
+                                        item(key = "GLOBAL_LOADING") {
+                                            androidx.compose.foundation.layout.Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                androidx.compose.foundation.layout.Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable { onClickDiscover() }
+                                                        .padding(vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.route_discover),
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.semantics { heading() }
+                                                    )
+                                                    androidx.compose.material3.Icon(
+                                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                        contentDescription = stringResource(R.string.route_discover),
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                                androidx.compose.material3.LinearWavyProgressIndicator(
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    is LibraryGlobalSearchState.Done -> {
+                                        if (globalState.results.isNotEmpty()) {
+                                            item(key = "GLOBAL_HEADER") {
+                                                androidx.compose.foundation.layout.Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clickable { onClickDiscover() }
+                                                        .padding(
+                                                            start = 16.dp,
+                                                            end = 12.dp,
+                                                            top = 8.dp,
+                                                            bottom = 4.dp
+                                                        ),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.route_discover),
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.semantics { heading() }
+                                                    )
+                                                    androidx.compose.material3.Icon(
+                                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                        contentDescription = stringResource(R.string.route_discover),
+                                                        tint = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                            }
+                                            item(key = "GLOBAL_RESULTS") {
+                                                LazyRow(
+                                                    contentPadding = PaddingValues(horizontal = 16.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    items(
+                                                        count = globalState.results.size,
+                                                        key = { globalState.results[it].fetchUrl }
+                                                    ) { index ->
+                                                        val preview = globalState.results[index]
+                                                        Box(modifier = Modifier.width(120.dp)) {
+                                                            PodcastPreviewCard(
+                                                                podcast = preview,
+                                                                onClick = {
+                                                                    vm.previewBottomSheetState.show(preview)
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if (episodesPager.itemCount > 0) {
+                                                item(key = "GLOBAL_SPACER") {
+                                                    Spacer(Modifier.height(12.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    is LibraryGlobalSearchState.Idle -> Unit
                                 }
 
                                 items(

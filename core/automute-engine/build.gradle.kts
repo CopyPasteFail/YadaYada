@@ -8,6 +8,8 @@ android {
     namespace = "app.hushpod.automute"
     compileSdk = 37
     ndkVersion = "27.2.12479018"
+    buildToolsVersion = "37.0.0"
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("model"))
 
     defaultConfig {
         minSdk = 34
@@ -18,13 +20,14 @@ android {
         }
         externalNativeBuild {
             cmake {
-                arguments += listOf(
-                    "-DANDROID_STL=c++_shared",
-                    // 16 KB page alignment for whisper/llama .so files: Google Play requires
-                    // it for apps targeting Android 15+ (updates without it are blocked from
-                    // Feb 1, 2027).  NDK r28+ does this by default.
-                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
-                )
+                arguments +=
+                    listOf(
+                        "-DANDROID_STL=c++_shared",
+                        // 16 KB page alignment for whisper/llama .so files: Google Play requires
+                        // it for apps targeting Android 15+ (updates without it are blocked from
+                        // Feb 1, 2027).  NDK r28+ does this by default.
+                        "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                    )
             }
         }
     }
@@ -56,7 +59,6 @@ kotlin {
     }
 }
 
-
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
@@ -81,7 +83,7 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
 
     testImplementation(libs.junit)
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20261213")
     testImplementation("androidx.room:room-testing:${libs.versions.room.get()}")
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

@@ -50,7 +50,7 @@ class SyncManager {
         }
 
         fun generateDeviceCaption(context: Context): String {
-            return "HushPod on ${getFriendlyDeviceName(context)}"
+            return "Yada Yada on ${getFriendlyDeviceName(context)}"
         }
     }
 

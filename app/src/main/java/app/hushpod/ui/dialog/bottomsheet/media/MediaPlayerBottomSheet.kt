@@ -515,7 +515,7 @@ fun MediaPlayerBottomSheet(
     val motionEnabled = app.hushpod.ui.scanner.rememberScannerMotionEnabled(userMotion)
     val sharedBounds = remember(motionEnabled) { app.hushpod.ui.scanner.scannerSharedBoundsTransform(motionEnabled) }
 
-    fun triggerAnalyzeNow() {
+    fun triggerAnalyzeNow(forceCloudReprocess: Boolean = false) {
         if (episodeId.isBlank()) return
         scope.launch {
             // Same routing everywhere: worker if set up, else on the phone (replacing any queued job).
@@ -523,7 +523,8 @@ fun MediaPlayerBottomSheet(
                 context = context,
                 db = appDb,
                 episodeId = episodeId,
-                actionMode = HushCastEngineBridge.defaultActionMode
+                actionMode = HushCastEngineBridge.defaultActionMode,
+                forceCloudReprocess = forceCloudReprocess
             )
             when (outcome) {
                 app.hushpod.ui.hushcast.HushCastAnalyze.Outcome.NEEDS_DOWNLOAD -> showNotDownloadedDialog = true
@@ -2731,19 +2732,24 @@ fun MediaPlayerBottomSheet(
             devMode = devMode,
             onProcessNow = {
                 showHushCastSheet = false
-                triggerAnalyzeNow()
+                triggerAnalyzeNow(forceCloudReprocess = false)
+            },
+            onReprocessNow = {
+                showHushCastSheet = false
+                    triggerAnalyzeNow(forceCloudReprocess = true)
             },
             onProcessStage = { stage ->
                 showHushCastSheet = false
-                scope.launch {
-                    app.hushpod.ui.hushcast.HushCastAnalyze.start(
-                        context = context,
-                        db = appDb,
-                        episodeId = episodeId,
-                        actionMode = HushCastEngineBridge.defaultActionMode,
-                        reprocessStage = stage
-                    )
-                }
+                    scope.launch {
+                        app.hushpod.ui.hushcast.HushCastAnalyze.start(
+                            context = context,
+                            db = appDb,
+                            episodeId = episodeId,
+                            actionMode = HushCastEngineBridge.defaultActionMode,
+                            reprocessStage = stage,
+                            forceCloudReprocess = true
+                        )
+                    }
             },
             onCancelProcessing = {
                 scope.launch { app.hushpod.ui.hushcast.HushCastAnalyze.cancel(context, episodeId) }
@@ -2767,9 +2773,9 @@ fun MediaPlayerBottomSheet(
             text = {
                 Text(
                     when (ts) {
-                        is TranscriptLoadState.Transcribing -> "HushPod is currently transcribing this episode."
+                        is TranscriptLoadState.Transcribing -> "Yada Yada is currently transcribing this episode."
                         is TranscriptLoadState.NotProcessed -> if (ts.isDownloaded) {
-                            "Process this episode with HushPod to generate a synced transcript."
+                            "Process this episode with Yada Yada to generate a synced transcript."
                         } else {
                             "Download this episode to generate a synced transcript."
                         }
@@ -2810,7 +2816,7 @@ fun MediaPlayerBottomSheet(
         AlertDialog(
             onDismissRequest = { showNotDownloadedDialog = false },
             title = { Text("Download and process this episode?") },
-            text = { Text("HushPod needs the episode on your phone to transcribe it and find ads.") },
+            text = { Text("Yada Yada needs the episode on your phone to transcribe it and find ads.") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -3664,7 +3670,7 @@ private fun playerToolbarActionIcon(
 
 @Composable
 private fun PlayerActionToolbar(
-    /** Processing progress while the episode is being analyzed, drawn as a ring on the HushPod icon (R16). */
+    /** Processing progress while the episode is being analyzed, drawn as a ring on the Yada Yada icon (R16). */
     analysisPercent: Int?,
     shortcutActions: List<PlayerToolbarAction>,
     isProcessed: Boolean,
@@ -3731,12 +3737,12 @@ private fun PlayerActionToolbar(
                     }
 
                     if ((action == PlayerToolbarAction.HUSHCAST || action == PlayerToolbarAction.ANALYZE) && analysisPercent != null) {
-                        // R16: processing progress traced around the HushPod icon (1.0.27 behavior).
+                        // R16: processing progress traced around the Yada Yada icon (1.0.27 behavior).
                         CircularProgressIndicator(
                             progress = { (analysisPercent / 100f).coerceAtLeast(0.03f) },
                             modifier = Modifier
                                 .size(36.dp)
-                                .semantics { contentDescription = "HushPod, processing $analysisPercent%" },
+                                .semantics { contentDescription = "Yada Yada, processing $analysisPercent%" },
                             strokeWidth = 2.5.dp
                         )
                     }

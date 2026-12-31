@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Setup wizard and privacy screen (Play release). Keep every language in step: lint treats MissingTranslation as an error. -->
+<!-- Setup wizard and privacy screen. Keep every language in step: lint treats MissingTranslation as an error. -->
 <resources>
     <string name="oobe_step_welcome">Bienvenue</string>
     <string name="oobe_step_ai_mode">Configuration de l\'IA</string>
@@ -12,30 +12,27 @@
     <string name="oobe_next">Suivant</string>
     <string name="oobe_finish">Terminer</string>
     <string name="oobe_welcome_title">Les podcasts, sans le bruit</string>
-    <string name="oobe_welcome_body">HushPod écoute à l\'avance pour que vous entendiez des propos propres et passiez les publicités.</string>
+    <string name="oobe_welcome_body">Yada Yada écoute à l\'avance pour que vous entendiez des propos propres et passiez les publicités.</string>
     <string name="oobe_feature_mute_title">Coupez les mots de votre choix</string>
     <string name="oobe_feature_mute_body">Coupez, baissez ou couvrez d\'un bip les grossièretés et les mots que vous ajoutez.</string>
     <string name="oobe_feature_skip_title">Passez sponsors et publicités</string>
     <string name="oobe_feature_skip_body">Passez automatiquement les publicités lues par l\'animateur et les pauses sponsorisées.</string>
     <string name="oobe_feature_private_title">Privé dès la conception</string>
     <string name="oobe_feature_private_body">L\'IA fonctionne sur votre téléphone, gratuitement. Aucun audio n\'est envoyé.</string>
-    <string name="oobe_feature_private_body_cloud">Utilisez l\'IA gratuitement sur votre téléphone, ou HushPod Cloud ou votre propre ordinateur.</string>
-    <string name="oobe_mode_title">Où HushPod doit-il filtrer les épisodes ?</string>
+
+    <string name="oobe_mode_title">Où Yada Yada doit-il filtrer les épisodes ?</string>
     <string name="oobe_mode_body">Vous pouvez changer cela à tout moment dans les paramètres.</string>
     <string name="oobe_mode_device_title">Sur ce téléphone</string>
     <string name="oobe_mode_device_badge">Gratuit · privé</string>
     <string name="oobe_mode_device_body">Fonctionne hors connexion après un téléchargement unique de %1$s en Wi-Fi.</string>
-    <string name="oobe_mode_cloud_title">HushPod Cloud</string>
-    <string name="oobe_mode_cloud_badge">Essai gratuit</string>
-    <string name="oobe_mode_cloud_body">Nos serveurs font le travail : plus rapide, sans batterie ni stockage utilisés sur votre téléphone.</string>
-    <string name="oobe_mode_cloud_plans">Voir les offres et l\'essai gratuit</string>
+
     <string name="oobe_mode_computer_title">Votre propre ordinateur</string>
     <string name="oobe_mode_computer_badge">Avancé</string>
-    <string name="oobe_mode_computer_body">Laissez votre Mac ou PC faire le travail, avec le worker de bureau HushPod lancé dessus.</string>
-    <string name="oobe_scan_qr">Scanner un code QR</string>
+    <string name="oobe_mode_computer_body">Laissez votre Mac ou PC faire le travail, avec le worker de bureau Yada Yada lancé dessus.</string>
+
     <string name="oobe_find_wifi">Chercher sur le Wi-Fi</string>
     <string name="oobe_server_address">Adresse de l\'ordinateur</string>
-    <string name="oobe_server_address_hint">http://192.168.1.50:8765</string>
+    <string name="oobe_server_address_hint">https://192.168.1.50:8765</string>
     <string name="oobe_access_token">Jeton d\'accès (facultatif)</string>
     <string name="oobe_test_connection">Tester la connexion</string>
     <string name="oobe_connected">Connecté</string>
@@ -43,21 +40,18 @@
     <string name="oobe_status_connected">Connecté à %1$s</string>
     <string name="oobe_status_unreachable">Impossible de joindre cette adresse. Vérifiez que votre ordinateur est allumé et sur le même Wi-Fi.</string>
     <string name="oobe_status_auth_failed">%1$s trouvé, mais il n\'a pas accepté le jeton d\'accès. Vérifiez le jeton affiché sur votre ordinateur.</string>
-    <string name="oobe_status_opening_scanner">Ouverture du lecteur de QR…</string>
-    <string name="oobe_status_qr_unrecognized">Ce code QR n\'est pas un code d\'appairage HushPod.</string>
-    <string name="oobe_status_qr_cancelled">Scan annulé.</string>
-    <string name="oobe_status_qr_unavailable">Le lecteur de QR n\'est pas disponible sur ce téléphone. Saisissez plutôt l\'adresse.</string>
+
     <string name="oobe_status_searching">Recherche sur votre Wi-Fi…</string>
-    <string name="oobe_status_not_found">Aucun ordinateur HushPod trouvé sur ce Wi-Fi.</string>
+    <string name="oobe_status_not_found">Aucun ordinateur Yada Yada trouvé sur ce Wi-Fi.</string>
     <string name="oobe_models_title">Télécharger l\'IA</string>
-    <string name="oobe_models_body">Pour filtrer en privé sur votre téléphone, HushPod a besoin d\'environ %1$s de fichiers d\'IA. Ils se téléchargent une seule fois.</string>
+    <string name="oobe_models_body">Pour filtrer en privé sur votre téléphone, Yada Yada a besoin d\'environ %1$s de fichiers d\'IA. Ils se téléchargent une seule fois.</string>
     <string name="oobe_models_ready_title">Tout est prêt</string>
     <string name="oobe_models_ready_body">Votre téléphone peut désormais filtrer les épisodes hors connexion.</string>
     <string name="oobe_models_low_storage_title">Espace libre insuffisant</string>
     <string name="oobe_models_low_storage_body">%1$s libres, %2$s nécessaires. Libérez de l\'espace, puis vérifiez à nouveau.</string>
-    <string name="oobe_models_low_storage_body_cloud">%1$s libres, %2$s nécessaires. Libérez de l\'espace ou utilisez plutôt HushPod Cloud.</string>
+
     <string name="oobe_models_check_again">Vérifier à nouveau</string>
-    <string name="oobe_models_switch_cloud">Utiliser HushPod Cloud</string>
+
     <string name="oobe_models_downloading">Téléchargement de l\'IA</string>
     <string name="oobe_models_progress">%1$s sur environ %2$s</string>
     <string name="oobe_models_background">Vous pouvez continuer la configuration. Le téléchargement se poursuit en arrière-plan.</string>
@@ -124,32 +118,23 @@
     <string name="oobe_notifications_on">Les notifications sont activées</string>
     <string name="oobe_notifications_allow">Autoriser les notifications</string>
     <string name="oobe_battery_title">Filtrage en arrière-plan</string>
-    <string name="oobe_battery_ok">HushPod peut déjà travailler en arrière-plan.</string>
+    <string name="oobe_battery_ok">Yada Yada peut déjà travailler en arrière-plan.</string>
     <string name="oobe_battery_limited">Certains téléphones mettent en pause le travail en arrière-plan pour économiser la batterie.</string>
     <string name="oobe_charging_only">Filtrer seulement pendant la charge</string>
     <string name="oobe_battery_open">Ouvrir les paramètres de batterie</string>
     <string name="settings_setup_wizard">Assistant de configuration</string>
     <string name="settings_setup_wizard_description">Refaire la configuration de départ</string>
     <string name="privacy_section_data">Données et traitement par l\'IA</string>
-    <string name="privacy_data_title">Comment HushPod utilise vos données</string>
+    <string name="privacy_data_title">Comment Yada Yada utilise vos données</string>
     <string name="privacy_data_body_device">L\'IA fonctionne sur votre téléphone et n\'envoie aucun audio. Si vous appairez votre propre ordinateur, il reçoit les épisodes qu\'il filtre.</string>
-    <string name="privacy_data_body_cloud">L\'IA sur l\'appareil n\'envoie aucun audio. Avec HushPod Cloud, l\'adresse audio de l\'épisode, les titres de l\'épisode et du podcast, l\'adresse du flux, vos recherches et un identifiant d\'appareil anonyme sont envoyés en HTTPS pour le traitement.</string>
+
     <string name="privacy_policy">Politique de confidentialité</string>
-    <string name="privacy_policy_body">Comment HushPod traite vos données</string>
+    <string name="privacy_policy_body">Comment Yada Yada traite vos données</string>
     <string name="privacy_terms">Conditions d\'utilisation</string>
     <string name="privacy_terms_body">Conditions d\'utilisation et la licence open source</string>
-    <string name="privacy_terms_body_cloud">Conditions d\'abonnement, heures de cloud et la licence open source</string>
-    <string name="privacy_cloud_section">HushPod Cloud</string>
-    <string name="privacy_cloud_delete">Supprimer le compte cloud</string>
-    <string name="privacy_cloud_delete_body">Demander à HushPod Cloud d\'effacer votre compte anonyme et son utilisation</string>
-    <string name="privacy_cloud_delete_title">Supprimer votre compte cloud ?</string>
-    <string name="privacy_cloud_delete_text">HushPod Cloud sera invité à supprimer votre compte anonyme et son historique d\'utilisation. Vos podcasts, téléchargements et paramètres sur ce téléphone sont conservés. Si vous êtes abonné, résiliez l\'abonnement séparément dans Google Play ou votre portail de facturation.</string>
-    <string name="privacy_cloud_delete_confirm">Supprimer</string>
-    <string name="privacy_cloud_deleting">Suppression…</string>
-    <string name="privacy_cloud_deleted">Compte cloud supprimé.</string>
-    <string name="privacy_cloud_delete_failed">Impossible de supprimer le compte cloud. Réessayez.</string>
+
     <string name="oobe_quality_title">Qualité de filtrage</string>
-    <string name="oobe_quality_body">Pour filtrer en privé sur votre téléphone, HushPod télécharge les fichiers d\'IA une seule fois. Nous avons choisi la meilleure option pour cet appareil — modifiable à tout moment dans les Paramètres.</string>
+    <string name="oobe_quality_body">Pour filtrer en privé sur votre téléphone, Yada Yada télécharge les fichiers d\'IA une seule fois. Nous avons choisi la meilleure option pour cet appareil — modifiable à tout moment dans les Paramètres.</string>
     <string name="oobe_quality_recommended">Recommandé</string>
     <string name="oobe_quality_unavailable">Non pris en charge sur ce téléphone</string>
     <string name="oobe_quality_fast">Rapide</string>

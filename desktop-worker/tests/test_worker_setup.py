@@ -79,8 +79,17 @@ def test_download_verified_fresh_then_cached(tmp_path: Path, fake_http) -> None:
     dest = tmp_path / "m.bin"
     progress: list[tuple[int, int]] = []
 
-    assert download_verified("https://x/m.bin", dest, sha256=sha, size=len(body), verifier=verifier,
-                             on_progress=lambda r, t: progress.append((r, t))) is True
+    assert (
+        download_verified(
+            "https://x/m.bin",
+            dest,
+            sha256=sha,
+            size=len(body),
+            verifier=verifier,
+            on_progress=lambda r, t: progress.append((r, t)),
+        )
+        is True
+    )
     assert dest.read_bytes() == body
     assert not (tmp_path / "m.bin.part").exists()
     assert progress[-1] == (len(body), len(body))
@@ -91,7 +100,10 @@ def test_download_verified_fresh_then_cached(tmp_path: Path, fake_http) -> None:
     real = storage.sha256_file
     storage.sha256_file = lambda p: hashes.append(p) or real(p)
     try:
-        assert download_verified("https://x/m.bin", dest, sha256=sha, size=len(body), verifier=ModelVerifier(tmp_path)) is False
+        assert (
+            download_verified("https://x/m.bin", dest, sha256=sha, size=len(body), verifier=ModelVerifier(tmp_path))
+            is False
+        )
     finally:
         storage.sha256_file = real
     assert hashes == [] and len(server.requests) == 1
@@ -148,8 +160,11 @@ def test_delete_audio_keeps_bundle_and_index(tmp_path: Path) -> None:
     sha = "d" * 64
     cache.audio_path(sha).write_bytes(b"AUDIO")
     bundle = DesktopAnalysisBundle(
-        fileSha256=sha, episodeId="ep", durationSec=1.0,
-        wordIndexBlob=WordIndexBlobDto(words=[], segments=[]), adSegments=[],
+        fileSha256=sha,
+        episodeId="ep",
+        durationSec=1.0,
+        wordIndexBlob=WordIndexBlobDto(words=[], segments=[]),
+        adSegments=[],
     )
     cache.save_episode(sha256=sha, audio_tmp_path=None, bundle=bundle, audio_url="https://x/a.mp3", title="A")
     assert cache._index["by_sha"][sha]["hasAudio"] is True
@@ -194,6 +209,7 @@ def test_setup_downloads_each_profile_model_with_its_digest(tmp_path: Path, monk
 
     monkeypatch.setattr(cli, "_download_with_resume", fake_download)
     monkeypatch.setattr(cli, "_print_service_snippet", lambda *a: None)
+    monkeypatch.setattr(cli.shutil, "which", lambda tool: tool)
 
     class _Backend:
         def __init__(self, *a, **k) -> None:
@@ -211,6 +227,7 @@ def test_setup_downloads_each_profile_model_with_its_digest(tmp_path: Path, monk
     try:
         import torch  # noqa: F401
         import torchaudio  # noqa: F401
+
         expected.append((cli.MMS_FA_CHECKPOINT.filename, cli.MMS_FA_CHECKPOINT.sha256, cli.MMS_FA_CHECKPOINT.size))
     except Exception:
         pass
@@ -232,7 +249,9 @@ def test_launchd_plist_has_keepalive_logs_and_env(tmp_path: Path) -> None:
     assert "/opt/homebrew/bin" in env["PATH"] and env["PYTHONUNBUFFERED"] == "1" and env["HUSHCAST_MAX"] == "1"
     assert plist["WorkingDirectory"] == str(tmp_path)
 
-    unit = cli.build_systemd_unit(args, tmp_path)
+    # Test the Linux unit with POSIX paths even when pytest runs on Windows.
+    args[-1] = "/home/user/.hushpod-worker"
+    unit = cli.build_systemd_unit(args, Path(args[-1]))
     assert "Restart=always" in unit and f"ExecStart={' '.join(args)}" in unit
 
 
@@ -245,9 +264,24 @@ def _self_signed(tmp_path: Path) -> tuple[Path, Path]:
         pytest.skip("openssl not available")
     cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
     subprocess.run(
-        [openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
-         "-subj", "/CN=hushcast.local", "-keyout", str(key), "-out", str(cert)],
-        check=True, capture_output=True,
+        [
+            openssl,
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-days",
+            "1",
+            "-subj",
+            "/CN=hushcast.local",
+            "-keyout",
+            str(key),
+            "-out",
+            str(cert),
+        ],
+        check=True,
+        capture_output=True,
     )
     return cert, key
 
@@ -270,5 +304,52 @@ def test_tls_options_validate_and_map_to_uvicorn(tmp_path: Path) -> None:
         cli.tls_options(cert, cert)  # a cert is not a key
 
     fp = cli.cert_sha256_fingerprint(cert)
-    der = subprocess.run(["openssl", "x509", "-in", str(cert), "-outform", "DER"], check=True, capture_output=True).stdout
+    der = subprocess.run(
+        ["openssl", "x509", "-in", str(cert), "-outform", "DER"], check=True, capture_output=True
+    ).stdout
     assert fp.replace(":", "").lower() == hashlib.sha256(der).hexdigest()
+
+
+def test_missing_ffmpeg_fails_before_download(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli.shutil, "which", lambda _: None)
+    assert cli._run_setup(tmp_path, None, "fast", skip_smoke=False) == 1
+
+
+def test_failed_inference_does_not_offer_autostart(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    monkeypatch.setattr(cli.shutil, "which", lambda tool: tool)
+    monkeypatch.setattr(cli, "_download_with_resume", lambda *args: True)
+    monkeypatch.setattr(cli, "_prefetch_mms_fa", lambda *args: True)
+    monkeypatch.setattr(cli, "_prefetch_speaker_model", lambda *args: None)
+    monkeypatch.setattr(cli, "LocalMlBackend", Mock())
+    smoke = Mock(return_value=False)
+    startup = Mock()
+    monkeypatch.setattr(cli, "_run_smoke_test", smoke)
+    monkeypatch.setattr(cli, "_print_service_snippet", startup)
+    assert cli._run_setup(tmp_path, None, "fast", skip_smoke=False) == 1
+    smoke.assert_called_once()
+    startup.assert_not_called()
+
+
+def test_windows_setup_uses_task_scheduler(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli.platform, "system", lambda: "Windows")
+    cli._print_service_snippet(tmp_path, 8765)
+    output = capsys.readouterr().out
+    assert "Task Scheduler" in output and "--tls-cert" in output
+    assert "systemd" not in output
+
+
+def test_pairing_includes_persistent_certificate(tmp_path, monkeypatch, capsys):
+    import ssl
+
+    cli.ensure_certificate(tmp_path)
+    fingerprint = cli.cert_sha256_fingerprint(tmp_path / "cert.pem")
+    cli.ensure_certificate(tmp_path)
+    ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(tmp_path / "cert.pem", tmp_path / "key.pem")
+    monkeypatch.setattr(cli, "get_lan_ips", lambda: ["192.168.10.8"])
+    assert cli._run_pair(tmp_path, 8765, "test token") == 0
+    output = capsys.readouterr().out
+    assert "https://192.168.10.8:8765" in output
+    assert "token=test%20token&sha256=" + fingerprint.replace(":", "") in output
+    assert "yadayada://pair" in output

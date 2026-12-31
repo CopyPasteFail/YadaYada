@@ -1,6 +1,10 @@
 package app.hushpod.background.work
 
 import android.content.Context
+import app.hushpod.automute.dsp.AdPolicyMode
+import app.hushpod.automute.storage.AutoMuteDatabase
+import app.hushpod.scanner.StationPortabilityManager
+import kotlinx.coroutines.flow.first
 import android.util.Log
 import app.hushpod.api.db.AppDatabase
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
@@ -48,6 +52,7 @@ class PodcastEpisodeDownloadWork(
         downloadMethod: app.hushpod.automute.engine.DownloadAnalysisMethod = app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO,
         isAuto: Boolean = false,
         forceReprocess: Boolean = false,
+        forceCloudReprocess: Boolean = false,
         reprocessStage: String? = null,
         isFinalAttempt: Boolean = true,
         isRetry: Boolean = false,
@@ -102,20 +107,29 @@ class PodcastEpisodeDownloadWork(
                 db.podcastEpisodeDownloads()
                     .setState(episodeId, PodcastEpisodeDownloadState.DOWNLOADING.value)
 
-                // One meaning for the worker switch: switched on AND an address set.
-                val disableAutoProcess = !forceReprocess && reprocessStage == null &&
-                    app.hushpod.SettingsRepository(context).hushCast
-                        .isPodcastDisableAutoProcess(episode.origin)
-                val effectiveDownloadMethod = if (disableAutoProcess) {
-                    app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS
-                } else {
-                    downloadMethod
-                }
+                val settings = app.hushpod.SettingsRepository(context).hushCast
+                val adOverride = AutoMuteDatabase.getInstance(context).dao().getPodcastAdPolicy(episode.origin)
+                val adMode = AdPolicyMode.entries.find { it.name == adOverride?.policyMode }
+                    ?: settings.adPolicyMode.first()
+                val wordMuting = settings.podcastWordMuting(episode.origin).first()
+                    ?: settings.wordMutingEnabled.first()
+                val privateFeed = podcastModel == null || StationPortabilityManager.isPrivatePodcast(podcastModel) ||
+                    !canSendMediaLinks(episode.audioUrl, episode.transcriptUrl, episode.chaptersUrl)
+                val effectiveDownloadMethod = downloadAnalysisMethod(
+                    requested = downloadMethod,
+                    disabled = settings.isPodcastDisableAutoProcess(episode.origin),
+                    adMode = adMode,
+                    wordMuting = wordMuting,
+                    privateFeed = privateFeed,
+                )
                 val workerActive = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context)
                 val workerUrl = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerUrl(context)
+                val workerToken = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context)
                 val shouldTryDesktop = when (effectiveDownloadMethod) {
                     app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP,
-                    app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO -> workerActive
+                    app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO ->
+                        workerActive && workerToken.isNotBlank() &&
+                            (podcastLanguage.isBlank() || podcastLanguage.substringBefore('-').substringBefore('_').equals("en", true))
                     app.hushpod.automute.engine.DownloadAnalysisMethod.ON_DEVICE,
                     app.hushpod.automute.engine.DownloadAnalysisMethod.SKIP_ANALYSIS -> false
                 }
@@ -124,29 +138,49 @@ class PodcastEpisodeDownloadWork(
 
                 if (shouldTryDesktop) {
                     app.hushpod.automute.worker.EpisodeAnalysisWorker.cancelEpisode(context, episodeId)
-                    val offloaded = tryDownloadFromDesktopWorker(
-                        episodeId = episodeId,
-                        audioUrl = episode.audioUrl,
-                        title = episode.title,
-                        podcastTitle = podcastModel?.title,
-                        podcastOrigin = episode.origin,
-                        destFile = file,
-                        workerUrl = workerUrl,
-                        token = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context),
-                        feedTranscriptUrl = episode.transcriptUrl.ifBlank { null },
-                        feedTranscriptMime = episode.transcriptType,
-                        feedChaptersUrl = episode.chaptersUrl.ifBlank { null },
-                        feedChaptersType = episode.chaptersType.ifBlank { null },
-                        language = podcastLanguage.ifBlank { null },
-                        forceReprocess = forceReprocess && !isRetry,
-                        reprocessStage = reprocessStage,
-                        resetStatusOnError = effectiveDownloadMethod != app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP || isFinalAttempt,
-                        onProgressUpdate = onProgressUpdate
-                    )
+                    var quotaExceeded = false
+                    val offloaded = try {
+                        tryDownloadFromDesktopWorker(
+                            episodeId = episodeId,
+                            audioUrl = episode.audioUrl,
+                            title = episode.title,
+                            podcastTitle = podcastModel?.title,
+                            podcastOrigin = episode.origin,
+                            destFile = file,
+                            workerUrl = workerUrl,
+                            token = workerToken,
+                            feedTranscriptUrl = episode.transcriptUrl.ifBlank { null },
+                            feedTranscriptMime = episode.transcriptType,
+                            feedChaptersUrl = episode.chaptersUrl.ifBlank { null },
+                            feedChaptersType = episode.chaptersType.ifBlank { null },
+                            language = podcastLanguage.ifBlank { null },
+                            forceReprocess = forceReprocess && !isRetry,
+                            forceCloudReprocess = forceCloudReprocess,
+                            reprocessStage = reprocessStage,
+                            isRetry = isRetry,
+                            resetStatusOnError = effectiveDownloadMethod != app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP || isFinalAttempt,
+                            onProgressUpdate = onProgressUpdate
+                        )
+                    } catch (q: app.hushpod.automute.desktop.DesktopWorkerClient.QuotaExceededException) {
+                        quotaExceeded = true
+                        false
+                    }
                     if (offloaded) {
                         outcome = DownloadWorkOutcome.Success
                         stateHandled = true
                         return@withPermit outcome
+                    }
+                    if (quotaExceeded) {
+                        if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP) {
+                            db.podcastEpisodeDownloads().setState(
+                                episodeId,
+                                if (wasAlreadyDownloaded) PodcastEpisodeDownloadState.DOWNLOADED.value
+                                else PodcastEpisodeDownloadState.FAILED.value
+                            )
+                            outcome = DownloadWorkOutcome.PermanentFailure
+                            stateHandled = true
+                            return@withPermit outcome
+                        }
                     }
                     if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP) {
                         db.podcastEpisodeDownloads().setState(
@@ -395,7 +429,9 @@ class PodcastEpisodeDownloadWork(
         feedChaptersType: String? = null,
         language: String? = null,
         forceReprocess: Boolean = false,
+        forceCloudReprocess: Boolean = false,
         reprocessStage: String? = null,
+        isRetry: Boolean = false,
         resetStatusOnError: Boolean = true,
         onProgressUpdate: ((title: String, sourceLabel: String, percent: Int) -> Unit)?
     ): Boolean = desktopOffloadSemaphore.withPermit {
@@ -427,7 +463,7 @@ class PodcastEpisodeDownloadWork(
             var earlyAudioDeferred: kotlinx.coroutines.Deferred<Boolean>? = null
             var earlyAudioSha: String? = null
             var queueTicker: kotlinx.coroutines.Job? = null
-            // V15/V20: the worker's health (version, Modal or Mac, queue).  Read from a 10-minute
+            // Read the worker health from a 10-minute
             // cache, started before the job is submitted; detached so a slow answer never holds up
             // this work's completion.
             val healthRef = java.util.concurrent.atomic.AtomicReference<app.hushpod.automute.desktop.DesktopHealthResponse?>(null)
@@ -453,6 +489,11 @@ class PodcastEpisodeDownloadWork(
                     reportDesktopStatus(highestPct, startStage)
                 }
 
+                val sendCloudForce = CloudForcePolicy.shouldSendCloudForce(
+                    forceCloudReprocess = forceCloudReprocess,
+                    reprocessStage = reprocessStage,
+                    isRetry = isRetry
+                )
                 val jobReq = app.hushpod.automute.desktop.DesktopJobRequest(
                     episodeId = episodeId,
                     audioUrl = audioUrl,
@@ -462,18 +503,25 @@ class PodcastEpisodeDownloadWork(
                     feedChaptersUrl = feedChaptersUrl,
                     feedChaptersType = feedChaptersType,
                     language = language,
-                    force = forceReprocess,
+                    force = sendCloudForce,
                     reprocessStage = reprocessStage,
                     podcastTitle = podcastTitle,
                     podcastOrigin = podcastOrigin
                 )
                 // A retry (constraint stop, process death) re-attaches to the job it started instead
-                // of spawning a second, billed GPU job.
+                // of spawning a second, billed GPU job — including for stage reprocessing.
                 val savedJobId = app.hushpod.automute.engine.HushCastPrefs.getWorkerJobId(context, episodeId)
-                val reattached = if (savedJobId != null && reprocessStage == null) {
+                val reattached = if (
+                    CloudForcePolicy.shouldReattachSavedJob(
+                        savedJobId = savedJobId,
+                        reprocessStage = reprocessStage,
+                        isRetry = isRetry,
+                        forceCloudReprocess = forceCloudReprocess
+                    )
+                ) {
                     runCatching {
-                        app.hushpod.automute.desktop.DesktopWorkerClient.getJob(workerUrl, token, savedJobId)
-                    }.getOrNull()?.takeIf { it.state != "FAILED" && it.state != "CANCELLED" }
+                        app.hushpod.automute.desktop.DesktopWorkerClient.getJob(workerUrl, token, savedJobId!!)
+                    }.getOrNull()?.takeIf { CloudForcePolicy.isReattachableState(it.state) }
                 } else {
                     null
                 }
@@ -485,7 +533,7 @@ class PodcastEpisodeDownloadWork(
                 app.hushpod.automute.engine.HushCastPrefs.setWorkerJobId(context, episodeId, job.jobId)
                 Log.i(
                     "HushCastDesktop",
-                    "submitJob ep=$episodeId job=${job.jobId} state=${job.state} pct=${job.progressPercent} force=$forceReprocess"
+                    "submitJob ep=$episodeId job=${job.jobId} state=${job.state} pct=${job.progressPercent} force=$sendCloudForce"
                 )
                 trackedJobId = job.jobId
                 app.hushpod.automute.desktop.DesktopWorkerClient.trackActiveJob(
@@ -539,7 +587,7 @@ class PodcastEpisodeDownloadWork(
                     val health = knownHealth()
                     return app.hushpod.automute.desktop.DesktopWorkerStatusText.queuedLabel(
                         queuedForMs = System.currentTimeMillis() - since,
-                        isCloud = health?.isCloud ?: workerUrl.contains("modal.run", ignoreCase = true),
+                        isCloud = false,
                         jobQueuePosition = lastJobQueuePosition,
                         healthQueuePosition = health?.queuePosition
                     )
@@ -759,6 +807,7 @@ class PodcastEpisodeDownloadWork(
                 statusWriter.cancel()
                 earlyAudioDeferred?.cancel()
                 val errMsg = t.message ?: t.javaClass.simpleName
+                val isQuota = t is app.hushpod.automute.desktop.DesktopWorkerClient.QuotaExceededException
                 val isPermanent = (t as? app.hushpod.automute.desktop.DesktopWorkerClient.DesktopWorkerJobException)?.retryable == false
                 val gaveUp = t is IllegalStateException && t.message.orEmpty().startsWith("Timed out")
                 if (gaveUp) {
@@ -776,11 +825,13 @@ class PodcastEpisodeDownloadWork(
                 if (resetStatusOnError || isPermanent) {
                     // V10: the worker's own reason on the row, shortened.
                     val jobFailure = t as? app.hushpod.automute.desktop.DesktopWorkerClient.DesktopWorkerJobException
-                    val rowLabel = if (jobFailure != null) {
+                    val rowLabel = if (isQuota) {
+                        "Worker is busy"
+                    } else if (jobFailure != null) {
                         app.hushpod.automute.desktop.DesktopWorkerStatusText.shortReason(jobFailure.reason)
                             ?: "Worker failed"
                     } else {
-                        "Desktop/Cloud failed"
+                        "Desktop failed"
                     }
                     runCatching {
                         autoMuteDb.dao().upsertStatus(
@@ -807,6 +858,9 @@ class PodcastEpisodeDownloadWork(
                             )
                         )
                     }
+                }
+                if (isQuota) {
+                    throw t
                 }
                 false
             } finally {

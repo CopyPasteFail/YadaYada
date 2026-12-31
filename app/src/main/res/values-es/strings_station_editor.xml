@@ -16,7 +16,7 @@
     <string name="station_editor_choose_shows">Elegir podcasts</string>
     <string name="station_editor_choose_shows_count">Elegir podcasts (%1$d)</string>
     <string name="station_editor_clean_audio_and_speed">Audio limpio y velocidad</string>
-    <string name="station_editor_clip_label">Enlace de emisora de HushPod</string>
+    <string name="station_editor_clip_label">Enlace de emisora de Yada Yada</string>
     <string name="station_editor_color">Color</string>
     <string name="station_editor_color_preview">Vista previa</string>
     <string name="station_editor_copy_link">Copiar enlace</string>
@@ -103,7 +103,7 @@
     <string name="station_editor_preset_custom">Personalizado</string>
     <string name="station_editor_preset_custom_summary">Ajustes propios de esta emisora</string>
     <string name="station_editor_preset_default">Usar predeterminado</string>
-    <string name="station_editor_preset_default_summary">Sigue tus ajustes de HushPod y los de cada podcast</string>
+    <string name="station_editor_preset_default_summary">Sigue tus ajustes de Yada Yada y los de cada podcast</string>
     <string name="station_editor_preset_family">Apto para familias</string>
     <string name="station_editor_preset_family_summary">Silencio estricto de palabras, omite contenido explícito y religioso, omite anuncios y espera a que los episodios estén revisados</string>
     <string name="station_editor_preset_original">Audio original</string>
@@ -130,8 +130,8 @@
     <string name="station_editor_serial">Serie</string>
     <string name="station_editor_share">Compartir</string>
     <string name="station_editor_share_link">Compartir enlace de la emisora</string>
-    <string name="station_editor_share_subject">%1$s · una emisora Scanner en HushPod</string>
-    <string name="station_editor_share_text">Sintoniza mi emisora «%1$s» en HushPod:\n%2$s</string>
+    <string name="station_editor_share_subject">%1$s · una emisora Scanner en Yada Yada</string>
+    <string name="station_editor_share_text">Sintoniza mi emisora «%1$s» en Yada Yada:\n%2$s</string>
     <string name="station_editor_share_title">Compartir «%1$s»</string>
     <string name="station_editor_show_preview">Mostrar vista previa</string>
     <string name="station_editor_shows">Podcasts</string>

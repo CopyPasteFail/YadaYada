@@ -16,10 +16,8 @@ import kotlinx.coroutines.flow.first
 /**
  * What playing or queueing an episode does with your download and Clean Audio settings, the same for Up Next,
  * stations and playlists:
- *  - not downloaded, and "Auto-download queued episodes" is on (or Clean Audio is active and HushPod's
+ *  - not downloaded, and "Auto-download queued episodes" is on (or Clean Audio is active and Yada Yada's
  *    auto-download for what you play is on): download it, as an automatic download (its network rules apply);
- *  - otherwise, with Clean Audio active and automatic analysis not set to Skip: a downloaded episode is checked
- *    on the phone, and with a desktop or cloud worker paired, a streamed one is handed to the worker.
  * Nothing is repeated: an episode already downloading, checked, being checked, or whose check you cancelled
  * is left alone. A download whose file is gone counts as not downloaded.
  *
@@ -52,7 +50,7 @@ object PlaybackAutoPrepare {
             return
         }
 
-        if (!protectionActive) return
+        if (!isDownloaded || !protectionActive || repo.hushCast.isPodcastDisableAutoProcess(bundle.episode.origin)) return
         if (HushCastPrefs.getAutoDownloadMethod(appCtx) == DownloadAnalysisMethod.SKIP_ANALYSIS) return
 
         val status = AutoMuteDatabase.getInstance(appCtx).dao().getStatus(bundle.episode.id)
@@ -64,20 +62,15 @@ object PlaybackAutoPrepare {
             return
         }
 
-        val localPath = if (isDownloaded) localFile.absolutePath else null
-        if (localPath != null) {
-            val feedTranscript = FeedTranscriptFetcher.fetchBestForAnalysis(bundle.episode)
-            EpisodeAnalysisWorker.enqueueAnalyzeNow(
-                context = appCtx,
-                episodeId = bundle.episode.id,
-                audioPath = localPath,
-                actionMode = repo.hushCast.muteActionMode.first(),
-                episodeTitle = bundle.episode.title,
-                feedTranscriptRaw = feedTranscript?.raw,
-                feedTranscriptMime = feedTranscript?.mime ?: bundle.episode.transcriptType
-            )
-        } else if (HushCastPrefs.isWorkerActive(appCtx) && !isDownloading) {
-            DownloadManager.downloadEpisode(context = appCtx, db = db, episodeId = bundle.episode.id, auto = true)
-        }
+        val feedTranscript = FeedTranscriptFetcher.fetchBestForAnalysis(bundle.episode)
+        EpisodeAnalysisWorker.enqueueAnalyzeNow(
+            context = appCtx,
+            episodeId = bundle.episode.id,
+            audioPath = localFile.absolutePath,
+            actionMode = repo.hushCast.muteActionMode.first(),
+            episodeTitle = bundle.episode.title,
+            feedTranscriptRaw = feedTranscript?.raw,
+            feedTranscriptMime = feedTranscript?.mime ?: bundle.episode.transcriptType
+        )
     }
 }

@@ -5,10 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hushpod-worker"
 version = "0.1.0"
-description = "Headless LAN companion worker for HushPod (Mac/Desktop GPU transcription & ad-tagging)"
+description = "Local companion worker for Yada Yada"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
+    "cryptography",
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.30.0",
     "httpx>=0.27.0",
@@ -27,15 +28,20 @@ ml = [
 ]
 dev = [
     "pytest>=8.0.0",
+    "ruff==0.17.8",
 ]
 
-[dependency-groups]
-deploy = [
-    "modal==1.6.4",
-]
+[tool.uv.sources]
+llama-cpp-python = { url = "https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.36/llama_cpp_python-0.3.36-py3-none-win_amd64.whl", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" }
 
 [project.scripts]
 hushpod-worker = "hushpod_worker.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["hushpod_worker*"]
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

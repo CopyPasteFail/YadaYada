@@ -365,7 +365,7 @@ fun PodcastSettingsView(
                 }
             }
 
-            settingsGroup(header = "HushPod", key = "hushcast") {
+            settingsGroup(header = "Yada Yada", key = "hushcast") {
                 row { pos ->
                     val podcastWordMuting by remember(podcast.origin) {
                         settingsRepository.hushCast.podcastWordMuting(podcast.origin)
@@ -411,7 +411,7 @@ fun PodcastSettingsView(
                         position = pos,
                         icon = Icons.Rounded.FastForward,
                         label = "Sponsor skipping",
-                        description = "Choose how HushPod handles sponsor segments in this podcast"
+                        description = "Choose how Yada Yada handles sponsor segments in this podcast"
                     ) {
                         ChoiceChips(
                             options = listOf<Pair<AdPolicyMode?, String>>(
@@ -455,7 +455,7 @@ fun PodcastSettingsView(
                             Icon(Icons.Rounded.FileDownload, contentDescription = null)
                         },
                         label = "Download direct (skip auto-processing)",
-                        description = "Download episodes directly without queuing HushPod processing automatically",
+                        description = "Download episodes directly without queuing Yada Yada processing automatically",
                         index = pos.index,
                         count = pos.count
                     )
@@ -510,7 +510,7 @@ fun PodcastSettingsView(
     }
 }
 
-/** Same names as the HushPod settings' sponsor-skipping choices. */
+/** Same names as the Yada Yada settings' sponsor-skipping choices. */
 private fun adPolicyLabel(mode: AdPolicyMode): String = when (mode) {
     AdPolicyMode.AUTO_SKIP -> "Auto-skip"
     AdPolicyMode.MARK_ONLY -> "Mark only"

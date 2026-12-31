@@ -16,7 +16,7 @@
     <string name="station_editor_choose_shows">Choose shows</string>
     <string name="station_editor_choose_shows_count">Choose shows (%1$d)</string>
     <string name="station_editor_clean_audio_and_speed">Clean audio &amp; speed</string>
-    <string name="station_editor_clip_label">HushPod station link</string>
+    <string name="station_editor_clip_label">Yada Yada station link</string>
     <string name="station_editor_color">Color</string>
     <string name="station_editor_color_preview">Preview</string>
     <string name="station_editor_copy_link">Copy link</string>
@@ -103,7 +103,7 @@
     <string name="station_editor_preset_custom">Custom</string>
     <string name="station_editor_preset_custom_summary">Custom settings for this station</string>
     <string name="station_editor_preset_default">Use default</string>
-    <string name="station_editor_preset_default_summary">Follows your HushPod settings and each podcast’s own settings</string>
+    <string name="station_editor_preset_default_summary">Follows your Yada Yada settings and each podcast’s own settings</string>
     <string name="station_editor_preset_family">Family-friendly</string>
     <string name="station_editor_preset_family_summary">Strict word muting, skips explicit and religious content, skips ads, and waits until episodes are checked</string>
     <string name="station_editor_preset_original">Original audio</string>
@@ -130,8 +130,8 @@
     <string name="station_editor_serial">Serial</string>
     <string name="station_editor_share">Share</string>
     <string name="station_editor_share_link">Share station link</string>
-    <string name="station_editor_share_subject">%1$s · a Scanner station on HushPod</string>
-    <string name="station_editor_share_text">Tune in to my “%1$s” station on HushPod:\n%2$s</string>
+    <string name="station_editor_share_subject">%1$s · a Scanner station on Yada Yada</string>
+    <string name="station_editor_share_text">Tune in to my “%1$s” station on Yada Yada:\n%2$s</string>
     <string name="station_editor_share_title">Share “%1$s”</string>
     <string name="station_editor_show_preview">Show preview</string>
     <string name="station_editor_shows">Shows</string>

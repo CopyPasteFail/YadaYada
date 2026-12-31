@@ -37,6 +37,16 @@ import javax.net.ssl.X509TrustManager
 object DesktopWorkerClient {
     const val MIN_WORKER_API_VERSION = 2
 
+    @Volatile
+    var pairedFingerprint: (String) -> String = { "" }
+
+    fun validPairing(url: String, token: String, fingerprint: String): Boolean {
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return false
+        return uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.rawUserInfo == null &&
+            uri.rawQuery == null && uri.rawFragment == null && uri.path.isNullOrEmpty() &&
+            token.isNotBlank() && fingerprint.replace(":", "").matches(Regex("[0-9a-fA-F]{64}"))
+    }
+
     internal val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -560,14 +570,21 @@ object DesktopWorkerClient {
         timeoutMs: Int,
         certFingerprint: String = ""
     ): HttpURLConnection {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        if (conn is HttpsURLConnection && certFingerprint.isNotBlank()) {
-            val expected = certFingerprint.replace(":", "").lowercase()
+        val endpoint = URL(url)
+        val fingerprint = certFingerprint.ifBlank { pairedFingerprint(url) }
+        val loopback = endpoint.host in setOf("localhost", "127.0.0.1", "[::1]")
+        require(loopback || (endpoint.protocol == "https" && fingerprint.isNotBlank())) {
+            "A paired HTTPS worker is required"
+        }
+        val conn = endpoint.openConnection() as HttpURLConnection
+        if (conn is HttpsURLConnection && fingerprint.isNotBlank()) {
+            val expected = fingerprint.replace(":", "").lowercase()
             val trustManager = object : X509TrustManager {
                 override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
                 override fun checkServerTrusted(chain: Array<X509Certificate>, authType: String) {
                     val leaf = chain.firstOrNull()
                         ?: throw java.security.cert.CertificateException("Empty certificate chain")
+                    leaf.checkValidity()
                     val digest = MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
                     val got = digest.joinToString("") { "%02x".format(it) }
                     if (got != expected) {
@@ -582,7 +599,8 @@ object DesktopWorkerClient {
             conn.sslSocketFactory = sslCtx.socketFactory
             conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
         }
-        conn.connectTimeout = timeoutMs.coerceAtMost(20_000)
+        conn.instanceFollowRedirects = false
+        conn.connectTimeout = timeoutMs.coerceAtMost(4_000)
         conn.readTimeout = timeoutMs
         if (token.isNotBlank()) {
             conn.setRequestProperty("Authorization", "Bearer $token")

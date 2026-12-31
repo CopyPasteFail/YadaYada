@@ -8,7 +8,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Key
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.rounded.ExploreOff
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Shield
@@ -45,8 +48,6 @@ import app.hushpod.DATA_SAFETY_URL
 import app.hushpod.PRIVACY_POLICY_URL
 import app.hushpod.R
 import app.hushpod.TERMS_OF_SERVICE_URL
-import app.hushpod.billing.HushCastBillingGraph
-import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.ui.component.settings.SettingsListItem
 import app.hushpod.ui.component.settings.SettingsSwitchListItem
 import app.hushpod.ui.component.settings.settingsGroup
@@ -75,68 +76,8 @@ fun SettingsPrivacyPane(
 
     val db = LocalDatabase.current
     val settingsRepository = LocalSettingsRepository.current
-    val cloudOffered = HushCastCloudFeature.enabled
-    val entitlementRepo = remember(context) { HushCastBillingGraph.entitlementRepository(context) }
 
     val vm = viewModel { SettingsViewModel(db, settingsRepository) }
-    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
-    var isDeletingAccount by remember { mutableStateOf(false) }
-
-    if (showDeleteConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                if (!isDeletingAccount) showDeleteConfirmDialog = false
-            },
-            icon = {
-                Icon(
-                    Icons.Rounded.DeleteForever,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            title = { Text(stringResource(R.string.privacy_cloud_delete_title)) },
-            text = { Text(stringResource(R.string.privacy_cloud_delete_text)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !isDeletingAccount,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    onClick = {
-                        isDeletingAccount = true
-                        scope.launch {
-                            val result = entitlementRepo.deleteCloudAccount()
-                            isDeletingAccount = false
-                            showDeleteConfirmDialog = false
-                            result.onSuccess {
-                                if (HushCastPrefs.getWorkerMode(context) == WorkerMode.HUSHCAST_CLOUD) {
-                                    HushCastPrefs.setWorkerMode(context, WorkerMode.OFF)
-                                }
-                                snackbarHostState.showSnackbar(resources.getString(R.string.privacy_cloud_deleted))
-                            }.onFailure {
-                                snackbarHostState.showSnackbar(resources.getString(R.string.privacy_cloud_delete_failed))
-                            }
-                        }
-                    }
-                ) {
-                    Text(
-                        stringResource(
-                            if (isDeletingAccount) R.string.privacy_cloud_deleting else R.string.privacy_cloud_delete_confirm
-                        )
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !isDeletingAccount,
-                    onClick = { showDeleteConfirmDialog = false }
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
-        )
-    }
-
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -189,7 +130,7 @@ fun SettingsPrivacyPane(
                         label = stringResource(R.string.privacy_data_title),
                         // Says exactly what leaves the phone, and nothing it can't promise.
                         description = stringResource(
-                            if (cloudOffered) R.string.privacy_data_body_cloud else R.string.privacy_data_body_device
+                            R.string.privacy_data_body_device
                         ),
                         index = pos.index,
                         count = pos.count,
@@ -219,7 +160,7 @@ fun SettingsPrivacyPane(
                         },
                         label = stringResource(R.string.privacy_terms),
                         description = stringResource(
-                            if (cloudOffered) R.string.privacy_terms_body_cloud else R.string.privacy_terms_body
+                            R.string.privacy_terms_body
                         ),
                         index = pos.index,
                         count = pos.count,
@@ -230,27 +171,6 @@ fun SettingsPrivacyPane(
                 }
             }
 
-            // Only once the cloud is offered: without it there is no cloud account to delete.
-            if (cloudOffered) settingsGroup(header = resources.getString(R.string.privacy_cloud_section)) {
-                row { pos ->
-                    SettingsListItem(
-                        icon = {
-                            Icon(
-                                Icons.Rounded.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        },
-                        label = stringResource(R.string.privacy_cloud_delete),
-                        description = stringResource(R.string.privacy_cloud_delete_body),
-                        index = pos.index,
-                        count = pos.count,
-                        onClick = {
-                            showDeleteConfirmDialog = true
-                        }
-                    )
-                }
-            }
         }
     }
 }

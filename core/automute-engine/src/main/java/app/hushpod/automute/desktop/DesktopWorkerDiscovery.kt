@@ -12,7 +12,7 @@ data class DiscoveredDesktopWorker(
     val host: String,
     val port: Int
 ) {
-    val url: String get() = "http://$host:$port"
+    val url: String get() = "https://$host:$port"
 }
 
 /**

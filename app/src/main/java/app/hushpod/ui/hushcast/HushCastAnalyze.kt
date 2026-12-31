@@ -38,7 +38,8 @@ object HushCastAnalyze {
         db: AppDatabase,
         episodeId: String,
         actionMode: MuteActionMode,
-        reprocessStage: String? = null
+        reprocessStage: String? = null,
+        forceCloudReprocess: Boolean = false
     ): Outcome = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         // The worker is used only when it's switched on and has an address (same rule everywhere).
@@ -59,6 +60,7 @@ object HushCastAnalyze {
                 episodeId = episodeId,
                 downloadMethod = DownloadAnalysisMethod.DESKTOP,
                 forceReprocess = true,
+                forceCloudReprocess = forceCloudReprocess,
                 reprocessStage = reprocessStage
             )
             return@withContext Outcome.SENT_TO_WORKER
@@ -190,7 +192,7 @@ object HushCastAnalyze {
 
     /** A short confirmation to show after [start]. */
     fun message(outcome: Outcome): String = when (outcome) {
-        Outcome.SENT_TO_WORKER -> "Sent to your HushPod worker"
+        Outcome.SENT_TO_WORKER -> "Sent to your Yada Yada worker"
         Outcome.STARTED_ON_DEVICE -> "Analyzing on this phone"
         Outcome.WAITING_FOR_CHARGER -> "Will analyze when the phone is charging"
         Outcome.NEEDS_DOWNLOAD -> "Download the episode first"

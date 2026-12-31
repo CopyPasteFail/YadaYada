@@ -114,14 +114,14 @@ data class MatchedImportShow(
 /**
  * Open portability for Scanner stations:
  * - `.hushstation.json` (v1)
- * - Compact deflate + base64url share links (`https://hushpod.app/s#<payload>` & `hushpod://station#<payload>`)
+ * - Compact deflate + base64url share links (`https://hushpod.app/s#<payload>` & `yadayada://station#<payload>`)
  * - OPML 2.0 nested `<outline text="Station Name">` export & import
  * - Private/tokenized RSS feed stripping (never strips public feeds merely because of `<podcast:locked>` or `<itunes:block>`).
  */
 object StationPortabilityManager {
 
     const val WEB_SHARE_PREFIX = "https://hushpod.app/s#"
-    const val CUSTOM_SCHEME_PREFIX = "hushpod://station#"
+    const val CUSTOM_SCHEME_PREFIX = "yadayada://station#"
 
     private val prettyJsonCodec = Json {
         prettyPrint = true
@@ -328,7 +328,7 @@ object StationPortabilityManager {
     /**
      * Parses a [HushStationSharePayload] from:
      * - Raw `.hushstation.json` text
-     * - Full `https://hushpod.app/s#<payload>` or `hushpod://station#<payload>` URL
+     * - Full `https://hushpod.app/s#<payload>` or `yadayada://station#<payload>` URL
      * - Bare base64url fragment (raw deflate, zlib deflate, gzip, or uncompressed JSON)
      */
     fun decodePayload(rawInput: String): HushStationSharePayload? {
@@ -370,7 +370,7 @@ object StationPortabilityManager {
         val raw = uriString?.trim().orEmpty()
         if (raw.isEmpty()) return false
         val lower = raw.lowercase(Locale.ROOT)
-        return lower.startsWith("hushpod://station") ||
+        return lower.startsWith("yadayada://station") ||
             lower.startsWith("https://hushpod.app/s") ||
             lower.startsWith("http://hushpod.app/s") ||
             lower.endsWith(".hushstation.json") ||

@@ -1,0 +1,5 @@
+<resources>
+    <string name="appearance_app_icon_section">App icon</string>
+    <string name="appearance_app_icon_match_theme">Match app theme to icon</string>
+    <string name="appearance_app_icon_match_theme_desc">Updates your app color palette when you pick an icon</string>
+</resources>

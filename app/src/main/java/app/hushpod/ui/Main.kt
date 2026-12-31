@@ -887,9 +887,9 @@ private fun ThreePaneScaffoldPaneScope.DetailPane(
                         )
                         Text(
                             text = if (isSettings) {
-                                "Choose a category from the list to customize HushPod."
+                                "Choose a category from the list to customize Yada Yada."
                             } else {
-                                "Choose any show or episode from the list to view details, chapters, and HushPod AI status."
+                                "Choose any show or episode from the list to view details, chapters, and Yada Yada AI status."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

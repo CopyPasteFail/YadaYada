@@ -252,6 +252,12 @@ fun PodcastEpisodeDetailView(
             var showNeedsDownloadDialog by remember { mutableStateOf(false) }
             val pageScope = rememberCoroutineScope()
             val pageDb = app.hushpod.ui.helper.LocalDatabase.current
+            val detailAnalysisDao = remember(context) {
+                app.hushpod.automute.storage.AutoMuteDatabase.getInstance(context).dao()
+            }
+            val detailAnalysisStatus by remember(episode.id, detailAnalysisDao) {
+                detailAnalysisDao.observeStatus(episode.id)
+            }.collectAsState(initial = null)
 
             // Pocket Casts-style balanced action row
             Surface(
@@ -446,7 +452,8 @@ fun PodcastEpisodeDetailView(
                                                     db = downloadDb,
                                                     episodeId = episode.id,
                                                     downloadMethod = app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP,
-                                                    forceReprocess = isAlreadyDownloaded
+                                                    forceReprocess = isAlreadyDownloaded,
+                                                    forceCloudReprocess = isAlreadyDownloaded
                                                 )
                                             }
                                         }
@@ -496,11 +503,22 @@ fun PodcastEpisodeDetailView(
                 }
             }
 
+            if (!detailAnalysisStatus?.errorMessage.isNullOrBlank() &&
+                !detailAnalysisStatus?.stageLabel.isNullOrBlank()
+            ) {
+                Text(
+                    text = detailAnalysisStatus!!.stageLabel,
+                    style = Typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+                )
+            }
+
             if (showNeedsDownloadDialog) {
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { showNeedsDownloadDialog = false },
                     title = { Text("Download and process this episode?") },
-                    text = { Text("HushPod needs the episode on your phone to transcribe it and find ads.") },
+                    text = { Text("Yada Yada needs the episode on your phone to transcribe it and find ads.") },
                     confirmButton = {
                         androidx.compose.material3.Button(
                             onClick = {

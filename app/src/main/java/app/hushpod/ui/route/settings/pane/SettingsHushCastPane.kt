@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VoiceOverOff
 import androidx.compose.material.icons.rounded.Explicit
@@ -141,7 +143,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 enum class HushCastSettingsSection(val title: String) {
-    HUB("HushPod"),
+    HUB("Yada Yada"),
     MUTING("Muting"),
     SPONSORS("Sponsor skipping"),
     WORD_LIST("Word list"),
@@ -173,10 +175,6 @@ fun SettingsHushCastPane(
     val settingsRepository = LocalSettingsRepository.current
     val autoMuteDb = remember(context) { AutoMuteDatabase.getInstance(context) }
     val modelManager = remember(context) { ModelManager(context) }
-    val entitlementRepo = remember(context) { app.hushpod.billing.HushCastBillingGraph.entitlementRepository(context) }
-    val billingProvider = remember(context) { app.hushpod.billing.HushCastBillingGraph.billingProvider(context) }
-    val cloudEntitlement by entitlementRepo.entitlementState.collectAsStateWithLifecycle()
-    var showPaywallSheet by remember { mutableStateOf(false) }
 
     val rules by autoMuteDb.dao().observeRules().collectAsStateWithLifecycle(initialValue = emptyList())
     val reclaimedByCategory by autoMuteDb.dao().observeReclaimedTimeByCategory().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -435,12 +433,6 @@ fun SettingsHushCastPane(
     LaunchedEffect(section) {
         focusManager.clearFocus(force = true)
         keyboardController?.hide()
-        // Only when HushPod Cloud is offered: otherwise opening Settings never contacts it.
-        if (app.hushpod.billing.HushCastCloudFeature.enabled &&
-            (section == HushCastSettingsSection.HUB || section == HushCastSettingsSection.PROCESSING)
-        ) {
-            entitlementRepo.refreshEntitlement()
-        }
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -460,8 +452,7 @@ fun SettingsHushCastPane(
                     .collectAsStateWithLifecycle(initialValue = HushCastPrefs.getWorkerMode(context))
                 val workerConfigured = HushCastPrefs.isWorkerActive(context)
                 val whereLabel = when {
-                    workerMode == WorkerMode.HUSHCAST_CLOUD -> "HushPod Cloud"
-                    workerConfigured -> "BYO Desktop / Modal"
+                    workerConfigured -> "Paired computer"
                     modelsReady -> "Processing: On this Phone"
                     else -> null
                 }
@@ -502,19 +493,6 @@ fun SettingsHushCastPane(
                         }
                     }
 
-                    if (app.hushpod.billing.HushCastCloudFeature.enabled &&
-                        (workerMode == WorkerMode.HUSHCAST_CLOUD || cloudEntitlement.hasActiveCloudAccess || cloudEntitlement.totalAvailableSeconds > 0)
-                    ) {
-                        settingsGroup(key = "cloud_usage") {
-                            row { _ ->
-                                app.hushpod.billing.CloudUsageMeterCard(
-                                    entitlement = cloudEntitlement,
-                                    actionLabel = if (cloudEntitlement.hasActiveCloudAccess) "Manage" else "Upgrade",
-                                    onActionClick = { showPaywallSheet = true }
-                                )
-                            }
-                        }
-                    }
 
                     settingsGroup(key = "reclaimed") {
                         row { pos ->
@@ -1214,13 +1192,11 @@ fun SettingsHushCastPane(
                     .collectAsStateWithLifecycle(initialValue = HushCastPrefs.getWorkerMode(context))
                 var desktopUrl by remember { mutableStateOf(HushCastPrefs.getSelfHostedWorkerUrl(context)) }
                 var desktopToken by remember { mutableStateOf(HushCastPrefs.getSelfHostedWorkerToken(context)) }
+                var fingerprint by remember { mutableStateOf(HushCastPrefs.getDesktopWorkerFingerprint(context)) }
                 var desktopStatus by remember { mutableStateOf<String?>(null) }
                 var desktopBusy by remember { mutableStateOf(false) }
-                var cloudStatus by remember { mutableStateOf<String?>(null) }
-                var cloudBusy by remember { mutableStateOf(false) }
                 var autoDownloadMethod by remember { mutableStateOf(HushCastPrefs.getAutoDownloadMethod(context)) }
-                val desktopActive = workerMode == WorkerMode.HUSHCAST_CLOUD ||
-                    (workerMode == WorkerMode.SELF_HOSTED && desktopUrl.isNotBlank())
+                val desktopActive = (workerMode == WorkerMode.SELF_HOSTED && desktopUrl.isNotBlank())
                 var showLocalModels by remember { mutableStateOf(!desktopActive) }
 
                 SettingsLazyColumn(padding, Modifier.focusTarget()) {
@@ -1235,20 +1211,13 @@ fun SettingsHushCastPane(
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     val modes = listOfNotNull(
                                         WorkerMode.OFF to "On-device",
-                                        (WorkerMode.HUSHCAST_CLOUD to "HushPod Cloud").takeIf {
-                                            app.hushpod.billing.HushCastCloudFeature.enabled ||
-                                                workerMode == WorkerMode.HUSHCAST_CLOUD
-                                        },
-                                        WorkerMode.SELF_HOSTED to "BYO Desktop"
+                                        WorkerMode.SELF_HOSTED to "Desktop"
                                     )
                                     app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
                                         options = modes,
                                         selected = modes.firstOrNull { it.first == workerMode } ?: modes.first(),
                                         onSelect = { (mode, _) ->
                                             HushCastPrefs.setWorkerMode(context, mode)
-                                            if (mode == WorkerMode.HUSHCAST_CLOUD) {
-                                                scope.launch { entitlementRepo.refreshEntitlement() }
-                                            }
                                         }
                                     ) { (_, label) ->
                                         Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1256,8 +1225,7 @@ fun SettingsHushCastPane(
                                     Text(
                                         text = when (workerMode) {
                                             WorkerMode.OFF -> "Runs privately on your phone using local AI models (~520 MB)."
-                                            WorkerMode.HUSHCAST_CLOUD -> "One-tap cloud GPU processing with zero setup or local model downloads."
-                                            WorkerMode.SELF_HOSTED -> "Connect your own desktop or Modal worker over Wi-Fi or HTTPS."
+                                            WorkerMode.SELF_HOSTED -> "Connect a computer on your home Wi-Fi over HTTPS."
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1266,72 +1234,6 @@ fun SettingsHushCastPane(
                             }
                         }
 
-                        if (workerMode == WorkerMode.HUSHCAST_CLOUD) {
-                            row { pos ->
-                                SettingsGroupSurface(position = pos) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        app.hushpod.billing.CloudUsageMeterCard(
-                                            entitlement = cloudEntitlement
-                                        )
-                                        cloudStatus?.let { msg ->
-                                            Text(
-                                                text = msg,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Button(
-                                                enabled = !cloudBusy,
-                                                onClick = { showPaywallSheet = true },
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Text(
-                                                    if (cloudEntitlement.hasActiveCloudAccess) "Upgrade / Top up"
-                                                    else "Start free trial / Subscribe"
-                                                )
-                                            }
-                                            OutlinedButton(
-                                                enabled = !cloudBusy,
-                                                onClick = {
-                                                    cloudBusy = true
-                                                    cloudStatus = "Restoring purchases…"
-                                                    scope.launch {
-                                                        billingProvider.restorePurchases().fold(
-                                                            onSuccess = { restored ->
-                                                                cloudStatus = if (restored.hasActiveCloudAccess) {
-                                                                    "Restored ${restored.planId} (${app.hushpod.billing.formatCloudDuration(restored.remainingSeconds)} left)."
-                                                                } else {
-                                                                    "No active subscription found."
-                                                                }
-                                                            },
-                                                            onFailure = {
-                                                                cloudStatus = it.message ?: "Restore failed"
-                                                            }
-                                                        )
-                                                        cloudBusy = false
-                                                    }
-                                                }
-                                            ) {
-                                                Text("Restore")
-                                            }
-                                        }
-                                        if (app.hushpod.billing.HushCastBillingGraph.managesSubscriptionsInPlay &&
-                                            cloudEntitlement.provider == "PLAY"
-                                        ) {
-                                            TextButton(
-                                                onClick = { app.hushpod.billing.openManageSubscription(context) }
-                                            ) {
-                                                Text("Manage subscription")
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
 
                         if (workerMode == WorkerMode.SELF_HOSTED) {
                             row { pos ->
@@ -1339,14 +1241,12 @@ fun SettingsHushCastPane(
                                     Column {
                                         OutlinedTextField(
                                             value = desktopUrl,
-                                            onValueChange = { desktopUrl = it },
-                                            label = { Text("Worker URL (e.g. http://192.168.1.50:8765)") },
+                                            onValueChange = { desktopUrl = it.trim().trimEnd('/') },
+                                            label = { Text("Worker URL (e.g. https://192.168.1.50:8765)") },
                                             singleLine = true,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .onFocusChanged { state ->
-                                                    if (!state.isFocused) HushCastPrefs.setSelfHostedWorkerUrl(context, desktopUrl)
-                                                }
+
                                         )
                                         Spacer(Modifier.height(8.dp))
                                         OutlinedTextField(
@@ -1357,9 +1257,15 @@ fun SettingsHushCastPane(
                                             visualTransformation = PasswordVisualTransformation(),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .onFocusChanged { state ->
-                                                    if (!state.isFocused) HushCastPrefs.setSelfHostedWorkerToken(context, desktopToken)
-                                                }
+
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        OutlinedTextField(
+                                            value = fingerprint,
+                                            onValueChange = { fingerprint = it.trim() },
+                                            label = { Text("Certificate SHA-256 from the PC") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true
                                         )
                                         Spacer(Modifier.height(10.dp))
                                         Row(
@@ -1370,92 +1276,39 @@ fun SettingsHushCastPane(
                                                 enabled = !desktopBusy,
                                                 onClick = {
                                                     desktopBusy = true
-                                                    desktopStatus = "Opening QR scanner…"
-                                                    val options = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
-                                                        .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE)
-                                                        .build()
-                                                    com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context, options)
-                                                        .startScan()
-                                                        .addOnSuccessListener { barcode ->
-                                                            val parsed = parseWorkerPairingPayload(barcode.rawValue.orEmpty())
-                                                            if (parsed == null) {
-                                                                desktopStatus = "Unrecognized QR code."
-                                                                desktopBusy = false
-                                                                return@addOnSuccessListener
-                                                            }
-                                                            val (scannedUrl, scannedToken) = parsed
-                                                            desktopUrl = scannedUrl
-                                                            HushCastPrefs.setDesktopWorkerUrl(context, scannedUrl)
-                                                            if (scannedToken.isNotBlank()) {
-                                                                desktopToken = scannedToken
-                                                                HushCastPrefs.setDesktopWorkerToken(context, scannedToken)
-                                                            }
-                                                            desktopStatus = "Scanned $scannedUrl — verifying…"
-                                                            scope.launch {
-                                                                try {
-                                                                    val effectiveToken = scannedToken.ifBlank { desktopToken }
-                                                                    val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(scannedUrl, effectiveToken)
-                                                                    val authErr = runCatching {
-                                                                        app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(scannedUrl, effectiveToken)
-                                                                    }.exceptionOrNull()
-                                                                    desktopStatus = if (authErr != null) {
-                                                                        "Server reachable (${health.hostname}), but auth failed: ${authErr.message ?: authErr.javaClass.simpleName}"
-                                                                    } else {
-                                                                        val outdatedNote = if (
-                                                                            health.apiVersion < app.hushpod.automute.desktop.DesktopWorkerClient.MIN_WORKER_API_VERSION ||
-                                                                            health.pipelineVersion < app.hushpod.automute.pipeline.AutoMuteAnalyzer.CURRENT_PIPELINE_VERSION
-                                                                        ) " • Worker outdated (update recommended)" else ""
-                                                                        "Connected: ${health.hostname} (${health.accelerator.uppercase()}) • ${health.whisperModel}$outdatedNote"
-                                                                    }
-                                                                } catch (t: Throwable) {
-                                                                    desktopStatus = "Saved QR config, but connection check failed: ${t.message ?: t.javaClass.simpleName}"
-                                                                } finally {
-                                                                    desktopBusy = false
-                                                                }
-                                                            }
-                                                        }
-                                                        .addOnCanceledListener {
-                                                            desktopStatus = null
-                                                            desktopBusy = false
-                                                        }
-                                                        .addOnFailureListener { e ->
-                                                            desktopStatus = "QR scanner unavailable (${e.message ?: "no Play Services"})."
-                                                            desktopBusy = false
-                                                        }
-                                                }
-                                            ) { Text("Scan QR") }
-                                            OutlinedButton(
-                                                enabled = !desktopBusy,
-                                                onClick = {
-                                                    desktopBusy = true
                                                     desktopStatus = "Searching Wi-Fi for _hushpod._tcp…"
                                                     scope.launch {
                                                         val found = app.hushpod.automute.desktop.DesktopWorkerDiscovery.discoverFirst(context)
                                                         if (found != null) {
                                                             desktopUrl = found.url
-                                                            HushCastPrefs.setDesktopWorkerUrl(context, found.url)
+                                                            fingerprint = ""
+                                                            desktopToken = ""
                                                             desktopStatus = "Found ${found.serviceName} at ${found.url}"
                                                         } else {
-                                                            desktopStatus = "No HushPod worker found on local Wi-Fi."
+                                                            desktopStatus = "No Yada Yada worker found on local Wi-Fi."
                                                         }
                                                         desktopBusy = false
                                                     }
                                                 }
                                             ) { Text("Discover") }
                                             Button(
-                                                enabled = !desktopBusy && desktopUrl.isNotBlank(),
+                                                enabled = !desktopBusy && app.hushpod.automute.desktop.DesktopWorkerClient.validPairing(desktopUrl, desktopToken, fingerprint),
                                                 onClick = {
                                                     desktopBusy = true
                                                     desktopStatus = "Connecting…"
+                                                    val url = desktopUrl
+                                                    val token = desktopToken
+                                                    val pin = fingerprint
                                                     scope.launch {
                                                         try {
-                                                            val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(desktopUrl, desktopToken)
+                                                            val health = app.hushpod.automute.desktop.DesktopWorkerClient.healthCheck(url, token, pin)
                                                             val authErr = runCatching {
-                                                                app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(desktopUrl, desktopToken)
+                                                                app.hushpod.automute.desktop.DesktopWorkerClient.listReadyEpisodes(url, token, pin)
                                                             }.exceptionOrNull()
                                                             desktopStatus = if (authErr != null) {
                                                                 "Server reachable (${health.hostname}), but auth failed: ${authErr.message ?: authErr.javaClass.simpleName}"
                                                             } else {
+                                                                HushCastPrefs.pairWorker(context, url, token, pin)
                                                                 val modelNote = buildString {
                                                                     if (health.whisperModel.isNotBlank()) append(" • ${health.whisperModel}")
                                                                     if (health.chatModelReady) append(" • LLM Chat")
@@ -1517,6 +1370,7 @@ fun SettingsHushCastPane(
                         }
                     }
 
+                    val remoteProcessingActive = desktopActive
                     settingsGroup(header = "On-device AI models", key = "models") {
                         row { pos ->
                             SettingsListItem(
@@ -1524,7 +1378,7 @@ fun SettingsHushCastPane(
                                 label = "On-device models (~520 MB)",
                                 description = when {
                                     modelsReady -> "Ready ($downloadedMb MB local)"
-                                    desktopActive -> "Optional offline fallback. Your worker handles analysis."
+                                    remoteProcessingActive -> "Optional offline fallback. Your worker handles analysis."
                                     else -> "Not downloaded"
                                 },
                                 trailingContent = {
@@ -1547,7 +1401,7 @@ fun SettingsHushCastPane(
                                             when {
                                                 modelsReady && !needsUpgrade -> "All AI files ready ($downloadedMb MB stored locally). \$0 server cost, 100% private."
                                                 needsUpgrade -> "Legacy AI files ready ($downloadedMb MB stored locally). Upgrade to the new speech engine for up to 10× faster filtering."
-                                                desktopActive -> "Optional offline fallback: your server is active, so on-device AI files aren't needed unless you want offline filtering."
+                                                remoteProcessingActive -> "Optional offline fallback: your server is active, so on-device AI files aren't needed unless you want offline filtering."
                                                 else -> "Download on-device AI files (about ${OobeDownloadGate.formatMb(ModelManager.PARAKEET_BUNDLE_ESTIMATED_BYTES)}) once over Wi-Fi."
                                             },
                                             style = MaterialTheme.typography.bodySmall
@@ -1635,7 +1489,7 @@ fun SettingsHushCastPane(
                                 },
                                 icon = { Icon(Icons.Rounded.Shield, contentDescription = null) },
                                 label = "Wait for filtering before playing",
-                                description = "Holds playback until the current section is processed (works with on-device and cloud).",
+                                description = "Holds playback until the current section is processed (works with phone and desktop).",
                                 index = pos.index,
                                 count = pos.count
                             )
@@ -1678,7 +1532,7 @@ fun SettingsHushCastPane(
                                 },
                                 icon = { Icon(Icons.Rounded.Code, contentDescription = null) },
                                 label = "Developer mode",
-                                description = "Show timeline export, diagnostic logs, and stage-specific cloud reprocessing",
+                                description = "Show timeline export, diagnostic logs, and stage-specific desktop reprocessing",
                                 index = pos.index,
                                 count = pos.count
                             )
@@ -1738,7 +1592,7 @@ fun SettingsHushCastPane(
                                                     autoMuteDb.dao().observeAllStatuses().first()
                                                 }.getOrElse { emptyList() }
                                                 val header = buildString {
-                                                    appendLine("HushPod Diagnostics")
+                                                    appendLine("Yada Yada Diagnostics")
                                                     appendLine("App: $verName ($verCode)")
                                                     appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (Android ${android.os.Build.VERSION.RELEASE}, API ${android.os.Build.VERSION.SDK_INT})")
                                                     appendLine("Perf Cores: ${CpuTopology.performanceCoreCount()} • Thermal: ${CpuTopology.thermalStatusLabel(context)}")
@@ -1767,10 +1621,10 @@ fun SettingsHushCastPane(
                                             }
                                             val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                                 type = "text/plain"
-                                                putExtra(android.content.Intent.EXTRA_SUBJECT, "HushPod Diagnostic Logs")
+                                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Yada Yada Diagnostic Logs")
                                                 putExtra(android.content.Intent.EXTRA_TEXT, logText)
                                             }
-                                            context.startActivity(android.content.Intent.createChooser(intent, "Export HushPod Logs"))
+                                            context.startActivity(android.content.Intent.createChooser(intent, "Export Yada Yada Logs"))
                                         }
                                     }
                                 )
@@ -1916,16 +1770,9 @@ fun SettingsHushCastPane(
         }
     }
 
-    app.hushpod.billing.PaywallSheet(
-        visible = showPaywallSheet,
-        onDismiss = { showPaywallSheet = false },
-        onPlanActivated = {
-            scope.launch { entitlementRepo.refreshEntitlement() }
-        }
-    )
 }
 
-/** The list every HushPod section uses: grouped rows with M3E's small gap between them. */
+/** The list every Yada Yada section uses: grouped rows with M3E's small gap between them. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsLazyColumn(

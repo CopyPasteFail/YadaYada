@@ -54,7 +54,8 @@ import java.net.URI
 private data class PendingWorkerPairing(
     val url: String,
     val host: String,
-    val token: String
+    val token: String,
+    val fingerprint: String
 )
 
 class AppActivity : ComponentActivity() {
@@ -164,18 +165,15 @@ class AppActivity : ComponentActivity() {
                         title = { Text("Pair desktop worker?") },
                         text = {
                             Text(
-                                "Allow HushPod to send episode titles and audio URLs to:\n\n${pairing.host}\n\n(${pairing.url})"
+                                "Allow Yada Yada to send episode titles and audio URLs to:\n\n${pairing.host}\n\n(${pairing.url})\n\nCompare this SHA-256 with the PC before pairing.\n${pairing.fingerprint}"
                             )
                         },
                         confirmButton = {
                             Button(
                                 onClick = {
-                                    // Address and token first, then the mode: pairing always means
-                                    // the computer named in this dialog, never HushPod Cloud.
-                                    app.hushpod.automute.engine.HushCastPrefs.setDesktopWorkerUrl(this@AppActivity, pairing.url)
-                                    if (pairing.token.isNotBlank()) {
-                                        app.hushpod.automute.engine.HushCastPrefs.setDesktopWorkerToken(this@AppActivity, pairing.token)
-                                    }
+                                    app.hushpod.automute.engine.HushCastPrefs.pairWorker(
+                                        this@AppActivity, pairing.url, pairing.token, pairing.fingerprint
+                                    )
                                     app.hushpod.automute.engine.HushCastPrefs.setWorkerMode(
                                         this@AppActivity,
                                         app.hushpod.automute.engine.WorkerMode.SELF_HOSTED
@@ -249,12 +247,12 @@ class AppActivity : ComponentActivity() {
     private fun handleShareOrImportIntent(intent: Intent?) {
         if (intent == null) return
 
-        // 1. Direct station deep link: https://hushpod.app/s#<payload> or hushpod://station#<payload>
+        // 1. Direct station deep link: https://hushpod.app/s#<payload> or yadayada://station#<payload>
         val dataStr = intent.dataString?.trim().orEmpty()
         if (intent.action == Intent.ACTION_VIEW && StationPortabilityManager.isStationShareUri(dataStr) &&
             (dataStr.startsWith("http://", ignoreCase = true) ||
                 dataStr.startsWith("https://", ignoreCase = true) ||
-                dataStr.startsWith("hushpod://", ignoreCase = true))
+                dataStr.startsWith("yadayada://", ignoreCase = true))
         ) {
             intent.data = null
             lifecycleScope.launch {
@@ -278,11 +276,11 @@ class AppActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_SEND) {
             val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
             if (sharedText.contains("hushpod.app/s#", ignoreCase = true) ||
-                sharedText.contains("hushpod://station#", ignoreCase = true)
+                sharedText.contains("yadayada://station#", ignoreCase = true)
             ) {
                 val urlToken = sharedText.split(Regex("\\s+")).firstOrNull {
                     it.contains("hushpod.app/s#", ignoreCase = true) ||
-                        it.contains("hushpod://station#", ignoreCase = true)
+                        it.contains("yadayada://station#", ignoreCase = true)
                 } ?: sharedText
                 intent.removeExtra(Intent.EXTRA_TEXT)
                 lifecycleScope.launch {
@@ -378,7 +376,7 @@ class AppActivity : ComponentActivity() {
 
     private fun handleWorkerPairingIntent(intent: Intent?) {
         val data = intent?.data ?: return
-        if (data.scheme != "hushcast" || data.host != "pair") return
+        if (data.scheme != "yadayada" || data.host != "pair") return
         val rawUrl = data.getQueryParameter("url")?.trim()?.trimEnd('/') ?: return
         if (rawUrl.isBlank()) return
         val token = data.getQueryParameter("token")?.trim().orEmpty()
@@ -387,23 +385,12 @@ class AppActivity : ComponentActivity() {
         intent.data = null
 
         val parsed = runCatching { URI(rawUrl) }.getOrNull()
-        val scheme = parsed?.scheme?.lowercase()
-        val host = parsed?.host?.trim().orEmpty()
-        if (parsed == null || host.isBlank() || (scheme != "https" && scheme != "http")) {
-            pairingErrorMessage = "The pairing URL must use https:// or a private LAN http:// address."
+        val fingerprint = data.getQueryParameter("sha256")?.trim().orEmpty()
+        if (parsed == null || !app.hushpod.automute.desktop.DesktopWorkerClient.validPairing(rawUrl, token, fingerprint)) {
+            pairingErrorMessage = "Pairing requires an HTTPS worker, a token and a certificate fingerprint."
             return
         }
-
-        if (scheme == "http" && !isPrivateLanOrLocalHost(host)) {
-            pairingErrorMessage = "Plain http:// is only allowed for local/private LAN hosts. Use https:// for \"$host\"."
-            return
-        }
-
-        pendingPairing = PendingWorkerPairing(
-            url = rawUrl,
-            host = host,
-            token = token
-        )
+        pendingPairing = PendingWorkerPairing(rawUrl, parsed.host, token, fingerprint)
     }
 
     /**

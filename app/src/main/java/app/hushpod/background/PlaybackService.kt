@@ -802,6 +802,11 @@ class PlaybackService : MediaLibraryService() {
         activeEpisodeIdFlow.value = episodeId
         HushCastEngineBridge.clearSkippedChapterRanges()
         loadHushCastJob?.cancel()
+        HushCastEngineBridge.adSkipObserver.clear()
+        HushCastEngineBridge.autoMuteProcessor.updateWindows(emptyList())
+        val item = mediaSession?.player?.currentMediaItem
+        val playingDownload = item?.getEpisodeId() == episodeId &&
+            item?.mediaMetadata?.extras?.getBoolean(MediaMetadataExtra.IS_DOWNLOAD.name) == true
         loadHushCastJob = scope.launch(Dispatchers.IO) {
             val resolvedPolicy = resolveCurrentAudioPolicy(episodeId, origin)
             HushCastEngineBridge.publishResolvedAudioPolicy(resolvedPolicy)
@@ -811,9 +816,14 @@ class PlaybackService : MediaLibraryService() {
             val podcastSkipClasses = settingsRepository.hushCast.podcastAutoSkipClasses(origin).firstOrNull()
             HushCastEngineBridge.autoSkipClasses = podcastSkipClasses ?: globalSkipClasses
 
-            val status = autoMuteDb.dao().getStatus(episodeId)
-            val sha = status?.fileSha256?.takeIf { it.isNotBlank() }
-            if (sha != null) {
+            val epBundle = db.podcastEpisodes().getSyncNullable(episodeId)
+            val localFile = epBundle?.episode?.craftDownloadFile(this@PlaybackService, createDir = false)
+                ?.takeIf { playingDownload && it.isFile && it.length() > 0 }
+            val sha = autoMuteDb.dao().getStatus(episodeId)?.fileSha256
+            // A re-download can contain different inserted ads under the same episode ID.
+            if (localFile != null && !sha.isNullOrBlank() &&
+                runCatching { app.hushpod.automute.hash.StreamingSha256.hashFile(localFile) }.getOrNull() == sha
+            ) {
                 val mutes = autoMuteDb.dao().loadResolvedMuteWindows(
                     fileSha256 = sha,
                     defaultActionMode = HushCastEngineBridge.defaultActionMode,
@@ -827,12 +837,11 @@ class PlaybackService : MediaLibraryService() {
                 HushCastEngineBridge.adSkipObserver.clear()
             }
 
-            val epBundle = db.podcastEpisodes().getSyncNullable(episodeId)
             val episodeDurationMs = (epBundle?.episode?.duration ?: 0) * 1000L
 
             // SRT/VTT transcripts only have cue-level times: fix the times around words that the
             // active 4-tier policy matches (a short Whisper pass, only when needed).
-            epBundle?.episode?.craftDownloadFile(this@PlaybackService)?.takeIf { it.exists() }?.let { file ->
+            localFile?.takeIf { resolvedPolicy.wordMutingEnabled }?.let { file ->
                 app.hushpod.automute.worker.EpisodeAnalysisWorker.enqueueRealignIfNeeded(
                     this@PlaybackService,
                     episodeId,
@@ -1857,7 +1866,8 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
 
-            if (player?.isPlaying == true) {
+            val isPlaying = withContext(Dispatchers.Main) { player?.isPlaying == true }
+            if (isPlaying) {
                 recordEpisodeHistory(origin, episodeId)
             }
         }

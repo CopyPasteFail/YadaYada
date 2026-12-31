@@ -40,13 +40,6 @@ object HushCastPrefs {
     private const val KEY_MUTE_TIMING_PRECISION = "mute_timing_precision"
 
     private const val KEY_WORKER_MODE = "worker_mode_v1"
-    private const val KEY_CLOUD_BASE_URL = "cloud_base_url"
-    private const val KEY_CLOUD_DEVICE_ID = "cloud_device_id"
-    private const val KEY_CLOUD_JWT_ENC = "cloud_jwt_enc"
-    private const val KEY_CLOUD_JWT_EXPIRES_EPOCH_SEC = "cloud_jwt_expires_epoch_sec"
-    private const val KEY_CLOUD_ENTITLEMENT_JSON = "cloud_entitlement_json"
-
-    const val DEFAULT_CLOUD_BASE_URL = "https://api.hushcast.app"
 
     private const val KEY_FILTER_PROFANITY = "filter_profanity_level"
     private const val KEY_FILTER_EXPLICIT = "filter_explicit"
@@ -169,7 +162,6 @@ object HushCastPrefs {
     /** A worker is used when HushCast Cloud is selected or Self-Hosted has a URL. */
     fun isWorkerActive(context: Context): Boolean = when (getWorkerMode(context)) {
         WorkerMode.OFF -> false
-        WorkerMode.HUSHCAST_CLOUD -> getCloudBaseUrl(context).isNotBlank()
         WorkerMode.SELF_HOSTED -> getSelfHostedWorkerUrl(context).isNotBlank()
     }
 
@@ -284,6 +276,17 @@ object HushCastPrefs {
     fun getSelfHostedWorkerUrl(context: Context): String =
         prefs(context).getString(KEY_DESKTOP_URL, "").orEmpty()
 
+    fun pairWorker(context: Context, url: String, token: String, fingerprint: String) {
+        require(app.hushpod.automute.desktop.DesktopWorkerClient.validPairing(url, token, fingerprint))
+        val encrypted = requireNotNull(encryptToken(token.trim())) { "Could not save worker credentials" }
+        prefs(context).edit()
+            .putString(KEY_DESKTOP_URL, url)
+            .putString(KEY_DESKTOP_FINGERPRINT, fingerprint)
+            .putString(KEY_DESKTOP_TOKEN_ENC, encrypted)
+            .remove(KEY_DESKTOP_TOKEN_LEGACY)
+            .apply()
+    }
+
     fun setSelfHostedWorkerUrl(context: Context, url: String) {
         prefs(context).edit().putString(KEY_DESKTOP_URL, url.trim().trimEnd('/')).apply()
     }
@@ -316,98 +319,20 @@ object HushCastPrefs {
         }
     }
 
-    fun getCloudBaseUrl(context: Context): String =
-        prefs(context).getString(KEY_CLOUD_BASE_URL, null)
-            ?.takeIf { it.isNotBlank() }
-            ?: DEFAULT_CLOUD_BASE_URL
-
-    fun setCloudBaseUrl(context: Context, url: String) {
-        val normalized = url.trim().trimEnd('/')
-        prefs(context).edit().apply {
-            if (normalized.isEmpty()) remove(KEY_CLOUD_BASE_URL)
-            else putString(KEY_CLOUD_BASE_URL, normalized)
-        }.apply()
-    }
-
-    fun getDeviceId(context: Context): String {
-        val p = prefs(context)
-        val existing = p.getString(KEY_CLOUD_DEVICE_ID, null)?.takeIf { it.isNotBlank() }
-        if (existing != null) return existing
-        val created = java.util.UUID.randomUUID().toString()
-        p.edit().putString(KEY_CLOUD_DEVICE_ID, created).apply()
-        return created
-    }
-
-    fun getCloudJwt(context: Context): String {
-        val enc = prefs(context).getString(KEY_CLOUD_JWT_ENC, null) ?: return ""
-        return decryptToken(enc).orEmpty()
-    }
-
-    fun getCloudJwtExpiresEpochSec(context: Context): Long =
-        prefs(context).getLong(KEY_CLOUD_JWT_EXPIRES_EPOCH_SEC, 0L)
-
-    fun setCloudJwt(context: Context, token: String, expiresAtEpochSec: Long) {
-        val trimmed = token.trim()
-        val p = prefs(context)
-        if (trimmed.isEmpty()) {
-            p.edit()
-                .remove(KEY_CLOUD_JWT_ENC)
-                .remove(KEY_CLOUD_JWT_EXPIRES_EPOCH_SEC)
-                .apply()
-            return
-        }
-        val encrypted = encryptToken(trimmed)
-        if (encrypted != null) {
-            p.edit()
-                .putString(KEY_CLOUD_JWT_ENC, encrypted)
-                .putLong(KEY_CLOUD_JWT_EXPIRES_EPOCH_SEC, expiresAtEpochSec)
-                .apply()
-        }
-    }
-
-    fun getCachedEntitlementJson(context: Context): String? =
-        prefs(context).getString(KEY_CLOUD_ENTITLEMENT_JSON, null)?.takeIf { it.isNotBlank() }
-
-    fun setCachedEntitlementJson(context: Context, json: String?) {
-        prefs(context).edit().apply {
-            if (json.isNullOrBlank()) remove(KEY_CLOUD_ENTITLEMENT_JSON)
-            else putString(KEY_CLOUD_ENTITLEMENT_JSON, json)
-        }.apply()
-    }
-
-    fun clearCloudAuth(context: Context, clearDeviceId: Boolean = false) {
-        prefs(context).edit().apply {
-            remove(KEY_CLOUD_JWT_ENC)
-            remove(KEY_CLOUD_JWT_EXPIRES_EPOCH_SEC)
-            remove(KEY_CLOUD_ENTITLEMENT_JSON)
-            if (clearDeviceId) remove(KEY_CLOUD_DEVICE_ID)
-        }.apply()
-    }
-
-    /** Effective worker URL for the active mode (Cloud URL in HUSHCAST_CLOUD, BYO URL otherwise). */
-    fun getDesktopWorkerUrl(context: Context): String = when (getWorkerMode(context)) {
-        WorkerMode.HUSHCAST_CLOUD -> getCloudBaseUrl(context)
-        WorkerMode.SELF_HOSTED, WorkerMode.OFF -> getSelfHostedWorkerUrl(context)
-    }
+    fun getDesktopWorkerUrl(context: Context): String = getSelfHostedWorkerUrl(context)
 
     fun setDesktopWorkerUrl(context: Context, url: String) {
         setSelfHostedWorkerUrl(context, url)
     }
 
-    fun getDesktopWorkerFingerprint(context: Context): String = when (getWorkerMode(context)) {
-        WorkerMode.HUSHCAST_CLOUD -> ""
-        WorkerMode.SELF_HOSTED, WorkerMode.OFF -> prefs(context).getString(KEY_DESKTOP_FINGERPRINT, "").orEmpty()
-    }
+    fun getDesktopWorkerFingerprint(context: Context): String =
+        prefs(context).getString(KEY_DESKTOP_FINGERPRINT, "").orEmpty()
 
     fun setDesktopWorkerFingerprint(context: Context, fingerprint: String) {
         prefs(context).edit().putString(KEY_DESKTOP_FINGERPRINT, fingerprint.trim().lowercase()).apply()
     }
 
-    /** Effective bearer token for the active mode (Cloud JWT in HUSHCAST_CLOUD, BYO token otherwise). */
-    fun getDesktopWorkerToken(context: Context): String = when (getWorkerMode(context)) {
-        WorkerMode.HUSHCAST_CLOUD -> getCloudJwt(context)
-        WorkerMode.SELF_HOSTED, WorkerMode.OFF -> getSelfHostedWorkerToken(context)
-    }
+    fun getDesktopWorkerToken(context: Context): String = getSelfHostedWorkerToken(context)
 
     fun setDesktopWorkerToken(context: Context, token: String) {
         setSelfHostedWorkerToken(context, token)
@@ -479,7 +404,6 @@ object HushCastPrefs {
 
 enum class WorkerMode {
     OFF,
-    HUSHCAST_CLOUD,
     SELF_HOSTED
 }
 

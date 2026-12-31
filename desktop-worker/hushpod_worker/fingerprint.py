@@ -232,7 +232,6 @@ def find_repeated_segments(
 
     q_h = query.hashes
     q_a = query.active
-    n_q = len(q_h)
 
     # Build two 16-bit sub-anchors per consecutive active frame pair (lo-byte pair & hi-byte pair)
     # so single-bit flips in one half don't prevent offset voting, while _verify_diagonal checks all 16 bits.

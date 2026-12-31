@@ -3,6 +3,7 @@ package app.hushpod.manager
 import android.content.Context
 import android.text.format.DateFormat
 import app.hushpod.api.db.AppDatabase
+import app.hushpod.backup.portable
 import app.hushpod.api.opml.model.OpmlBody
 import app.hushpod.api.opml.model.OpmlFile
 import app.hushpod.api.opml.model.OpmlHead
@@ -18,14 +19,15 @@ class ExportManager(
 ) {
     suspend fun exportAsOpml(
         context: Context
-    ): File {
-        val podcasts = db.podcasts().allSync()
+    ): Pair<File, Int> {
+        val subscriptions = db.podcastSubscriptions().allSortedByLastUpdate()
+        val podcasts = subscriptions.map { it.podcast }.filter { it.portable() }.map { it.copy(link = "") }
         val stations = db.stations().getActiveStationsSync()
 
         val outlines = StationPortabilityManager.buildOpmlOutlinesWithStations(
             podcasts = podcasts,
             stations = stations,
-            excludePrivateFeeds = false
+            excludePrivateFeeds = true
         )
 
         val dateCreated = ZonedDateTime.now().format(
@@ -35,7 +37,7 @@ class ExportManager(
         val opmlFile = OpmlFile(
             version = "2.0",
             head = OpmlHead(
-                title = "HushPod Subscriptions & Stations",
+                title = "Yada Yada Subscriptions & Stations",
                 dateCreated = dateCreated
             ),
             body = OpmlBody(
@@ -45,7 +47,7 @@ class ExportManager(
 
         val file = getExportFile(context, "opml")
         file.writeText(opmlFile.toString())
-        return file
+        return file to (subscriptions.size - podcasts.size)
     }
 
     companion object {

@@ -93,6 +93,7 @@ fun PodcastEpisodeListItem(
     /** S7: pass the list's player view model so each row doesn't look it up. */
     playerVm: MediaPlayerViewModel? = null,
     onLongClick: (() -> Unit)? = null,
+    onBeforePlay: (suspend () -> Unit)? = null,
     colors: ListItemColors = ListItemDefaults.segmentedColors(),
     onClick: () -> Unit
 ) {
@@ -153,7 +154,7 @@ fun PodcastEpisodeListItem(
 
     val shape = episodeRowShape(index = index, count = count)
 
-    // D1: one spoken summary of the row's state, e.g. "Played, downloaded, HushPod ready".
+    // D1: one spoken summary of the row's state, e.g. "Played, downloaded, Yada Yada ready".
     val stateSummary = episodeRowStateDescription(
         isPlayed = isPlayed,
         hasProgress = hasProgress,
@@ -450,7 +451,7 @@ fun PodcastEpisodeListItem(
                             if (isProcessed) {
                                 Icon(
                                     imageVector = Icons.Rounded.Shield,
-                                    contentDescription = "HushPod ready",
+                                    contentDescription = "Yada Yada ready",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -504,13 +505,27 @@ fun PodcastEpisodeListItem(
                 Surface(
                     onClick = {
                         if (!isCurrentlyEpisode) {
-                            playerVm.play(context, bundle)
+                            if (onBeforePlay != null) {
+                                scope.launch {
+                                    onBeforePlay()
+                                    playerVm.play(context, bundle)
+                                }
+                            } else {
+                                playerVm.play(context, bundle)
+                            }
                         } else if (playerVm.isPlaying) {
                             playerVm.pause()
                         } else if (playerVm.canResumeCurrentEpisode) {
                             playerVm.play()
                         } else {
-                            playerVm.play(context, bundle)
+                            if (onBeforePlay != null) {
+                                scope.launch {
+                                    onBeforePlay()
+                                    playerVm.play(context, bundle)
+                                }
+                            } else {
+                                playerVm.play(context, bundle)
+                            }
                         }
                     },
                     shape = if (isActivelyPlaying) RoundedCornerShape(10.dp) else CircleShape,
@@ -592,8 +607,8 @@ fun episodeRowStateDescription(
         isDownloaded -> parts += "downloaded"
     }
     when {
-        isAnalyzing -> parts += "HushPod processing"
-        isProcessed -> parts += "HushPod ready"
+        isAnalyzing -> parts += "Yada Yada processing"
+        isProcessed -> parts += "Yada Yada ready"
     }
     return parts.joinToString(", ")
 }

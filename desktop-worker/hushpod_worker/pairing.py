@@ -55,7 +55,9 @@ def get_lan_ips() -> list[str]:
     try:
         sys_name = platform.system()
         if sys_name == "Linux":
-            proc = subprocess.run(["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True, timeout=2, check=False)
+            proc = subprocess.run(
+                ["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True, timeout=2, check=False
+            )
             if proc.returncode == 0:
                 for line in proc.stdout.splitlines():
                     m = re.match(r"^\d+:\s+(\S+)\s+inet\s+(\d+\.\d+\.\d+\.\d+)/", line.strip())
@@ -101,13 +103,13 @@ def get_lan_ip() -> Optional[str]:
     return ips[0] if ips else None
 
 
-def build_pairing_uri(url: str, token: str) -> str:
+def build_pairing_uri(url: str, token: str, fingerprint: str) -> str:
     clean_url = url.strip().rstrip("/")
-    return f"hushpod://pair?url={quote(clean_url, safe='')}&token={quote(token, safe='')}"
+    return f"yadayada://pair?url={quote(clean_url, safe='')}&token={quote(token, safe='')}&sha256={fingerprint.replace(':', '')}"
 
 
-def print_pairing_qr(url: str, token: str) -> None:
-    uri = build_pairing_uri(url, token)
+def print_pairing_qr(url: str, token: str, fingerprint: str) -> None:
+    uri = build_pairing_uri(url, token, fingerprint)
     print(f"  Pair URI:      {uri}")
     try:
         import qrcode
@@ -115,7 +117,7 @@ def print_pairing_qr(url: str, token: str) -> None:
         qr = qrcode.QRCode(border=2)
         qr.add_data(uri)
         qr.make(fit=True)
-        print("\n  Scan with your phone's Camera or HushPod Settings -> Scan QR:")
+        print("\n  Scan with your phone camera. Compare the fingerprint before pairing.")
         qr.print_ascii(invert=True)
     except Exception:
         pass

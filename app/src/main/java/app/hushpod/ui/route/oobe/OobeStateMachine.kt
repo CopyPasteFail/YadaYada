@@ -21,7 +21,6 @@ enum class OobeStep(@param:StringRes val titleRes: Int) {
  */
 enum class OobeAiMode {
     ON_DEVICE,
-    HUSHCAST_CLOUD,
     OWN_COMPUTER
 }
 
@@ -42,26 +41,17 @@ data class OobeStateSnapshot(
 
 object OobeStepNavigator {
 
-    /**
-     * The AI mode the wizard starts with: whatever the user already has.  A paired computer
-     * stays selected (and counts as checked); on-device is preselected only once its models are
-     * on the phone.  A new install starts with nothing selected, so the user makes the choice.
-     */
     fun initialAiMode(
         workerMode: WorkerMode,
         selfHostedUrlSet: Boolean,
-        modelsReady: Boolean,
-        cloudOffered: Boolean
     ): OobeAiMode? = when (workerMode) {
-        WorkerMode.SELF_HOSTED -> if (selfHostedUrlSet) OobeAiMode.OWN_COMPUTER else null
-        WorkerMode.HUSHCAST_CLOUD -> if (cloudOffered) OobeAiMode.HUSHCAST_CLOUD else null
-        WorkerMode.OFF -> if (modelsReady) OobeAiMode.ON_DEVICE else null
+        WorkerMode.SELF_HOSTED -> if (selfHostedUrlSet) OobeAiMode.OWN_COMPUTER else OobeAiMode.ON_DEVICE
+        WorkerMode.OFF -> OobeAiMode.ON_DEVICE
     }
 
     /** The processing mode a choice in the wizard stands for. */
     fun workerModeFor(aiMode: OobeAiMode): WorkerMode = when (aiMode) {
         OobeAiMode.ON_DEVICE -> WorkerMode.OFF
-        OobeAiMode.HUSHCAST_CLOUD -> WorkerMode.HUSHCAST_CLOUD
         OobeAiMode.OWN_COMPUTER -> WorkerMode.SELF_HOSTED
     }
 
@@ -119,7 +109,6 @@ object OobeStepNavigator {
         OobeStep.AI_MODE -> when (state.selectedAiMode) {
             null -> false
             OobeAiMode.ON_DEVICE -> true
-            OobeAiMode.HUSHCAST_CLOUD -> true
             OobeAiMode.OWN_COMPUTER -> state.workerUrl.isNotBlank() && state.workerVerified
         }
         OobeStep.MODEL_DOWNLOAD -> state.modelsReady || state.modelDownloadSkipped || state.modelDownloadQueued

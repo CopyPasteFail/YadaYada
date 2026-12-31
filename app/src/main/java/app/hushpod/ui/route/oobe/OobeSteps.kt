@@ -37,7 +37,6 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -49,7 +48,6 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Storage
@@ -110,7 +108,7 @@ import app.hushpod.ui.route.settings.pane.FilterWordsSheet
 import app.hushpod.ui.route.settings.pane.FilterWordsSheetKind
 
 @Composable
-internal fun OobeWelcomeStep(cloudOffered: Boolean) {
+internal fun OobeWelcomeStep() {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -153,7 +151,7 @@ internal fun OobeWelcomeStep(cloudOffered: Boolean) {
             Triple(
                 Icons.Rounded.Lock,
                 R.string.oobe_feature_private_title,
-                if (cloudOffered) R.string.oobe_feature_private_body_cloud else R.string.oobe_feature_private_body
+                R.string.oobe_feature_private_body
             )
         )
         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -202,17 +200,16 @@ internal fun OobeWelcomeStep(cloudOffered: Boolean) {
 @Composable
 internal fun OobeAiModeStep(
     selectedMode: OobeAiMode?,
-    cloudOffered: Boolean,
     onSelectMode: (OobeAiMode) -> Unit,
-    onOpenCloudPaywall: () -> Unit,
     workerUrl: String,
     workerToken: String,
+    fingerprint: String,
+    onFingerprintChange: (String) -> Unit,
     workerStatus: String?,
     workerBusy: Boolean,
     workerVerified: Boolean,
     onWorkerUrlChange: (String) -> Unit,
     onWorkerTokenChange: (String) -> Unit,
-    onScanQr: () -> Unit,
     onFindOnWifi: () -> Unit,
     onVerifyWorker: () -> Unit,
     onDeviceExpandedContent: (@Composable () -> Unit)? = null
@@ -248,29 +245,6 @@ internal fun OobeAiModeStep(
             expandedContent = if (selectedMode == OobeAiMode.ON_DEVICE) onDeviceExpandedContent else null
         )
 
-        if (cloudOffered) {
-            AiModeCard(
-                selected = selectedMode == OobeAiMode.HUSHCAST_CLOUD,
-                icon = Icons.Rounded.CloudQueue,
-                title = stringResource(R.string.oobe_mode_cloud_title),
-                badge = stringResource(R.string.oobe_mode_cloud_badge),
-                description = stringResource(R.string.oobe_mode_cloud_body),
-                onClick = { onSelectMode(OobeAiMode.HUSHCAST_CLOUD) },
-                expandedContent = if (selectedMode == OobeAiMode.HUSHCAST_CLOUD) {
-                    {
-                        Spacer(Modifier.height(10.dp))
-                        Button(
-                            onClick = onOpenCloudPaywall,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.oobe_mode_cloud_plans))
-                        }
-                    }
-                } else null
-            )
-        }
 
         AiModeCard(
             selected = selectedMode == OobeAiMode.OWN_COMPUTER,
@@ -284,15 +258,6 @@ internal fun OobeAiModeStep(
                     Spacer(Modifier.height(12.dp))
                     // Stacked, so long translations never squeeze the labels.
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = onScanQr,
-                            enabled = !workerBusy,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Rounded.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.oobe_scan_qr))
-                        }
                         OutlinedButton(
                             onClick = onFindOnWifi,
                             enabled = !workerBusy,
@@ -323,6 +288,13 @@ internal fun OobeAiModeStep(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = fingerprint,
+                        onValueChange = onFingerprintChange,
+                        label = { Text("Certificate SHA-256 from the PC") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
                     )
                     Spacer(Modifier.height(10.dp))
                     Button(
@@ -368,6 +340,7 @@ private fun AiModeCard(
     badge: String,
     description: String,
     onClick: () -> Unit,
+    iconContent: (@Composable (Boolean) -> Unit)? = null,
     expandedContent: (@Composable () -> Unit)? = null
 ) {
     val containerColor = if (selected) {
@@ -401,11 +374,15 @@ private fun AiModeCard(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                    )
+                    if (iconContent != null) {
+                        iconContent(selected)
+                    } else {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -448,11 +425,9 @@ internal fun OobeModelDownloadStep(
     bytesDone: Long,
     pausedByUser: Boolean,
     allowCellular: Boolean,
-    cloudOffered: Boolean,
     onStart: () -> Unit,
     onPause: () -> Unit,
     onAllowCellular: () -> Unit,
-    onSwitchToCloud: () -> Unit,
     onDownloadLater: () -> Unit,
     onRefreshChecks: () -> Unit
 ) {
@@ -503,8 +478,7 @@ internal fun OobeModelDownloadStep(
                             icon = Icons.Rounded.Storage,
                             title = stringResource(R.string.oobe_models_low_storage_title),
                             body = stringResource(
-                                if (cloudOffered) R.string.oobe_models_low_storage_body_cloud
-                                else R.string.oobe_models_low_storage_body,
+                                R.string.oobe_models_low_storage_body,
                                 "${gateEval.availableMb} MB",
                                 "${gateEval.requiredMb} MB"
                             ),
@@ -515,11 +489,6 @@ internal fun OobeModelDownloadStep(
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(R.string.oobe_models_check_again))
-                            }
-                            if (cloudOffered) {
-                                Button(onClick = onSwitchToCloud, modifier = Modifier.fillMaxWidth()) {
-                                    Text(stringResource(R.string.oobe_models_switch_cloud))
-                                }
                             }
                         }
                     }

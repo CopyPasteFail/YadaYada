@@ -113,7 +113,7 @@ object PlayerToolbarOrder {
 
 /** Sentence-case names for toolbar actions, matching the copy rules ("Mark as played"). */
 internal fun PlayerToolbarAction.uiLabel(): String = when (this) {
-    PlayerToolbarAction.HUSHCAST, PlayerToolbarAction.ANALYZE -> "HushPod"
+    PlayerToolbarAction.HUSHCAST, PlayerToolbarAction.ANALYZE -> "Yada Yada"
     PlayerToolbarAction.SPEED -> "Speed"
     PlayerToolbarAction.SLEEP -> "Sleep timer"
     PlayerToolbarAction.TRANSCRIPT -> "Transcript"

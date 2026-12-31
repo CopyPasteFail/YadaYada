@@ -16,7 +16,7 @@
     <string name="station_editor_choose_shows">Scegli i podcast</string>
     <string name="station_editor_choose_shows_count">Scegli i podcast (%1$d)</string>
     <string name="station_editor_clean_audio_and_speed">Clean Audio e velocità</string>
-    <string name="station_editor_clip_label">Link della stazione HushPod</string>
+    <string name="station_editor_clip_label">Link della stazione Yada Yada</string>
     <string name="station_editor_color">Colore</string>
     <string name="station_editor_color_preview">Anteprima</string>
     <string name="station_editor_copy_link">Copia link</string>
@@ -103,7 +103,7 @@
     <string name="station_editor_preset_custom">Personalizzato</string>
     <string name="station_editor_preset_custom_summary">Impostazioni personalizzate per questa stazione</string>
     <string name="station_editor_preset_default">Usa predefinito</string>
-    <string name="station_editor_preset_default_summary">Segue le tue impostazioni di HushPod e quelle di ogni podcast</string>
+    <string name="station_editor_preset_default_summary">Segue le tue impostazioni di Yada Yada e quelle di ogni podcast</string>
     <string name="station_editor_preset_family">Per la famiglia</string>
     <string name="station_editor_preset_family_summary">Silenziamento rigoroso, salta contenuti espliciti e religiosi, salta la pubblicità e attende che gli episodi siano verificati</string>
     <string name="station_editor_preset_original">Audio originale</string>
@@ -130,8 +130,8 @@
     <string name="station_editor_serial">Seriale</string>
     <string name="station_editor_share">Condividi</string>
     <string name="station_editor_share_link">Condividi il link della stazione</string>
-    <string name="station_editor_share_subject">%1$s · una stazione Scanner su HushPod</string>
-    <string name="station_editor_share_text">Sintonizzati sulla mia stazione “%1$s” su HushPod:\n%2$s</string>
+    <string name="station_editor_share_subject">%1$s · una stazione Scanner su Yada Yada</string>
+    <string name="station_editor_share_text">Sintonizzati sulla mia stazione “%1$s” su Yada Yada:\n%2$s</string>
     <string name="station_editor_share_title">Condividi “%1$s”</string>
     <string name="station_editor_show_preview">Mostra anteprima</string>
     <string name="station_editor_shows">Podcast</string>

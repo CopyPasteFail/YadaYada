@@ -881,7 +881,7 @@ class LocalMlBackend:
                 n_ctx=ctx_sz,
                 n_batch=ctx_sz,
                 n_ubatch=ctx_sz,
-                n_gpu_layers=-1,
+                n_gpu_layers=0 if accel == "cpu" else -1,
                 n_threads=n_threads,
                 verbose=False,
             )
@@ -892,7 +892,7 @@ class LocalMlBackend:
                     embedding=True,
                     pooling_type=3,
                     n_ctx=ctx_sz,
-                    n_gpu_layers=-1,
+                    n_gpu_layers=0 if accel == "cpu" else -1,
                     n_threads=n_threads,
                     verbose=False,
                 )
@@ -901,7 +901,7 @@ class LocalMlBackend:
                     model_path=str(self.qwen_model),
                     embedding=True,
                     n_ctx=ctx_sz,
-                    n_gpu_layers=-1,
+                    n_gpu_layers=0 if accel == "cpu" else -1,
                     n_threads=n_threads,
                     verbose=False,
                 )

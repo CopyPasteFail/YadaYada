@@ -47,7 +47,7 @@ class HomeCopyTest {
     @Test
     fun `episode row state description`() {
         assertEquals(
-            "Played, downloaded, HushPod ready",
+            "Played, downloaded, Yada Yada ready",
             episodeRowStateDescription(
                 isPlayed = true, hasProgress = false, isInQueue = false,
                 isDownloaded = true, isDownloading = false, downloadFailed = false,
@@ -63,7 +63,7 @@ class HomeCopyTest {
             )
         )
         assertEquals(
-            "Playing, HushPod processing",
+            "Playing, Yada Yada processing",
             episodeRowStateDescription(
                 isPlayed = false, hasProgress = true, isInQueue = false,
                 isDownloaded = false, isDownloading = false, downloadFailed = false,

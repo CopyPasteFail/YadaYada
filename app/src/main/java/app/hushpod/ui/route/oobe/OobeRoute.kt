@@ -69,14 +69,10 @@ import app.hushpod.automute.worker.ModelDownloadWorker
 import app.hushpod.automute.worker.RuleReevaluationWorker
 import app.hushpod.R
 import app.hushpod.background.HushCastEngineBridge
-import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.manager.PodcastManager
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.theme.AppMotion
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -90,10 +86,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun OobeRoute(
     onComplete: () -> Unit,
-    onOpenCloudPaywall: () -> Unit = {},
     onImportOpml: () -> Unit = {},
-    cloudPlanActivatedSignal: Int = 0,
-    cloudLocalFreeSignal: Int = 0
 ) {
     val context = LocalContext.current
     val db = LocalDatabase.current
@@ -101,7 +94,6 @@ fun OobeRoute(
     val resources = LocalResources.current
     val settingsRepository = LocalSettingsRepository.current
     val scope = rememberCoroutineScope()
-    val cloudOffered = HushCastCloudFeature.enabled
 
     val modelManager = remember(context) { ModelManager(context.applicationContext) }
     val deviceProfile = remember(context) { DeviceCapability.detect(context) }
@@ -114,7 +106,8 @@ fun OobeRoute(
 
     // Own computer pairing: prefilled from what is already saved.
     var workerUrl by rememberSaveable { mutableStateOf(HushCastPrefs.getSelfHostedWorkerUrl(context)) }
-    var workerToken by rememberSaveable { mutableStateOf(HushCastPrefs.getSelfHostedWorkerToken(context)) }
+    var fingerprint by remember { mutableStateOf(HushCastPrefs.getDesktopWorkerFingerprint(context)) }
+    var workerToken by remember { mutableStateOf(HushCastPrefs.getSelfHostedWorkerToken(context)) }
     var workerStatus by rememberSaveable { mutableStateOf<String?>(null) }
     var workerBusy by remember { mutableStateOf(false) }
 
@@ -124,20 +117,12 @@ fun OobeRoute(
             OobeStepNavigator.initialAiMode(
                 workerMode = HushCastPrefs.getWorkerMode(context),
                 selfHostedUrlSet = HushCastPrefs.getSelfHostedWorkerUrl(context).isNotBlank(),
-                modelsReady = modelsReady,
-                cloudOffered = cloudOffered
             )
         )
     }
     // A computer that is already paired counts as checked.
     var workerVerified by rememberSaveable { mutableStateOf(selectedAiMode == OobeAiMode.OWN_COMPUTER) }
 
-    LaunchedEffect(cloudPlanActivatedSignal) {
-        if (cloudPlanActivatedSignal > 0) selectedAiMode = OobeAiMode.HUSHCAST_CLOUD
-    }
-    LaunchedEffect(cloudLocalFreeSignal) {
-        if (cloudLocalFreeSignal > 0) selectedAiMode = OobeAiMode.ON_DEVICE
-    }
 
     // On-device models: downloaded by ModelDownloadWorker, so the download has a notification,
     // waits for Wi-Fi by itself, and keeps going after the wizard (or the app) is closed.
@@ -349,28 +334,31 @@ fun OobeRoute(
     fun verifyWorker(urlToVerify: String, tokenToVerify: String) {
         val trimmedUrl = urlToVerify.trim().trimEnd('/')
         val trimmedToken = tokenToVerify.trim()
-        if (trimmedUrl.isBlank()) return
+        val pin = fingerprint.trim()
+        if (!DesktopWorkerClient.validPairing(trimmedUrl, trimmedToken, pin)) {
+            workerStatus = "Check your HTTPS address, pairing token and certificate SHA-256."
+            return
+        }
         workerBusy = true
         workerVerified = false
         workerStatus = resources.getString(R.string.oobe_status_connecting)
         scope.launch {
             try {
                 val health = runCatching {
-                    DesktopWorkerClient.healthCheck(trimmedUrl, trimmedToken)
+                    DesktopWorkerClient.healthCheck(trimmedUrl, trimmedToken, pin)
                 }.getOrNull()
                 if (health == null) {
                     workerStatus = resources.getString(R.string.oobe_status_unreachable)
                     return@launch
                 }
                 val authError = runCatching {
-                    DesktopWorkerClient.listReadyEpisodes(trimmedUrl, trimmedToken)
+                    DesktopWorkerClient.listReadyEpisodes(trimmedUrl, trimmedToken, pin)
                 }.exceptionOrNull()
                 if (authError != null) {
                     workerStatus = resources.getString(R.string.oobe_status_auth_failed, health.hostname)
                     return@launch
                 }
-                HushCastPrefs.setSelfHostedWorkerUrl(context, trimmedUrl)
-                HushCastPrefs.setSelfHostedWorkerToken(context, trimmedToken)
+                HushCastPrefs.pairWorker(context, trimmedUrl, trimmedToken, pin)
                 workerVerified = true
                 workerStatus = resources.getString(R.string.oobe_status_connected, health.hostname)
             } finally {
@@ -500,15 +488,15 @@ fun OobeRoute(
                 label = "oobe_step_transition"
             ) { step ->
                 when (step) {
-                    OobeStep.WELCOME -> OobeWelcomeStep(cloudOffered = cloudOffered)
+                    OobeStep.WELCOME -> OobeWelcomeStep()
 
                     OobeStep.AI_MODE -> OobeAiModeStep(
                         selectedMode = selectedAiMode,
-                        cloudOffered = cloudOffered,
                         onSelectMode = { mode -> selectedAiMode = mode },
-                        onOpenCloudPaywall = onOpenCloudPaywall,
                         workerUrl = workerUrl,
                         workerToken = workerToken,
+                        fingerprint = fingerprint,
+                        onFingerprintChange = { fingerprint = it; workerVerified = false },
                         workerStatus = workerStatus,
                         workerBusy = workerBusy,
                         workerVerified = workerVerified,
@@ -520,34 +508,6 @@ fun OobeRoute(
                             workerToken = it
                             workerVerified = false
                         },
-                        onScanQr = {
-                            workerBusy = true
-                            workerStatus = resources.getString(R.string.oobe_status_opening_scanner)
-                            val options = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                                .build()
-                            GmsBarcodeScanning.getClient(context, options)
-                                .startScan()
-                                .addOnSuccessListener { barcode ->
-                                    val parsed = OobeWorkerPairingParser.parse(barcode.rawValue.orEmpty())
-                                    if (parsed == null) {
-                                        workerStatus = resources.getString(R.string.oobe_status_qr_unrecognized)
-                                        workerBusy = false
-                                    } else {
-                                        workerUrl = parsed.url
-                                        if (parsed.token.isNotBlank()) workerToken = parsed.token
-                                        verifyWorker(parsed.url, parsed.token.ifBlank { workerToken })
-                                    }
-                                }
-                                .addOnCanceledListener {
-                                    workerStatus = resources.getString(R.string.oobe_status_qr_cancelled)
-                                    workerBusy = false
-                                }
-                                .addOnFailureListener {
-                                    workerStatus = resources.getString(R.string.oobe_status_qr_unavailable)
-                                    workerBusy = false
-                                }
-                        },
                         onFindOnWifi = {
                             workerBusy = true
                             workerStatus = resources.getString(R.string.oobe_status_searching)
@@ -558,7 +518,9 @@ fun OobeRoute(
                                     workerStatus = resources.getString(R.string.oobe_status_not_found)
                                 } else {
                                     workerUrl = found.url
-                                    verifyWorker(found.url, workerToken)
+                                    workerToken = ""
+                                    fingerprint = ""
+                                    workerVerified = false
                                 }
                             }
                         },
@@ -668,7 +630,6 @@ fun OobeRoute(
                         bytesDone = downloadBytes,
                         pausedByUser = downloadPausedByUser,
                         allowCellular = allowCellularOverride,
-                        cloudOffered = cloudOffered,
                         onStart = { startModelDownload(ExistingWorkPolicy.REPLACE) },
                         onPause = {
                             downloadPausedByUser = true
@@ -687,11 +648,6 @@ fun OobeRoute(
                             )
                             downloadPausedByUser = false
                             gateRefreshNonce++
-                        },
-                        onSwitchToCloud = {
-                            ModelDownloadWorker.cancel(context.applicationContext)
-                            selectedAiMode = OobeAiMode.HUSHCAST_CLOUD
-                            currentStep = OobeStep.AI_MODE
                         },
                         onDownloadLater = {
                             ModelDownloadWorker.cancel(context.applicationContext)

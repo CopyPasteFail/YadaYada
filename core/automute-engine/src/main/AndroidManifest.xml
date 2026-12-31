@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application>
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="mediaProcessing|dataSync" />
         <!-- "Stop all" on the analysis notification (F1). -->
         <receiver
             android:name="app.hushpod.automute.worker.AnalysisStopAllReceiver"

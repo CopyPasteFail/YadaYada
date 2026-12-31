@@ -122,7 +122,7 @@ object CarSections {
     }
 }
 
-/** Playback resumption: the car's or the system's Play with nothing loaded, and "Hey Google, play HushPod". */
+/** Playback resumption: the car's or the system's Play with nothing loaded, and "Hey Google, play Yada Yada". */
 object CarResume {
 
     /** The last episode played (from the listening history). */

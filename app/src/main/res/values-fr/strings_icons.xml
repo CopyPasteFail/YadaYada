@@ -1,0 +1,5 @@
+<resources>
+    <string name="appearance_app_icon_section">Icône de l\'application</string>
+    <string name="appearance_app_icon_match_theme">Assortir le thème à l\'icône</string>
+    <string name="appearance_app_icon_match_theme_desc">Met à jour la palette de couleurs selon l\'icône choisie</string>
+</resources>
