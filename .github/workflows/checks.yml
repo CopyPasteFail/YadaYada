@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, bootstrap/yada-yada]
+    branches: [main]
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
@@ -124,7 +124,7 @@ jobs:
           uv run --no-sync python -c "import av, llama_cpp, onnxruntime, pywhispercpp.model; llama_cpp.llama_backend_init(); llama_cpp.llama_backend_free()"
 
       - name: Test real CPU transcription and ad tagging with Windows speech
-        if: runner.os == 'Windows' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+        if: runner.os == 'Windows'
         run: |
           $zip = Join-Path $env:RUNNER_TEMP ffmpeg.zip
           Invoke-WebRequest 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip' -OutFile $zip

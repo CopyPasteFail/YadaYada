@@ -39,6 +39,10 @@ The default data folder is `$HOME\.yadayada-worker`. It holds the private key, p
 uv run --no-sync hushpod-worker --clear-cache
 ```
 
+## Windows wheel compatibility
+
+The Windows x64 lock uses the official CPU wheel for llama-cpp-python 0.3.36. Version 0.3.38 imported successfully but its native backend failed during initialization on the GitHub Windows runner with error 0xc000001d. Retry a newer wheel when it passes both backend initialization and the speech test. Other platforms keep their own locked packages.
+
 ## Upgrade or test
 
 Check out the matching Yada Yada release, run the locked sync and setup again, and restart the task. Reuse the same data folder. The executable keeps the upstream name for compatibility.
