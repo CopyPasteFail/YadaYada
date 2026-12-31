@@ -8,6 +8,8 @@ android {
     namespace = "app.hushpod.automute"
     compileSdk = 37
     ndkVersion = "27.2.12479018"
+    buildToolsVersion = "37.0.0"
+    sourceSets.getByName("androidTest").assets.srcDir(rootProject.file("model"))
 
     defaultConfig {
         minSdk = 34

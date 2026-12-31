@@ -255,7 +255,7 @@ class EpisodeAnalysisWorker(
                 )
             }
         val clamped = progress.coerceIn(0, 100)
-        val titleText = episodeTitle.ifBlank { "HushPod Audio Analysis" }
+        val titleText = episodeTitle.ifBlank { "Yada Yada Audio Analysis" }
         val chipText = if (clamped > 0) "$clamped%" else "AI"
 
         val builder = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
@@ -347,7 +347,7 @@ class EpisodeAnalysisWorker(
                 runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "HushPod On-Device Analysis",
+                    "Yada Yada On-Device Analysis",
                     // Android 16 (API 36) requires IMPORTANCE_DEFAULT+ to promote Live Activity
                     // notifications to the Lock Screen and Always-On Display.
                     NotificationManager.IMPORTANCE_DEFAULT

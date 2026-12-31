@@ -369,9 +369,6 @@ fun Navigation(
                 }
 
                 is Oobe -> NavEntry(key) {
-                    var showCloudPaywall by remember { mutableStateOf(false) }
-                    var cloudPlanActivatedSignal by remember { mutableIntStateOf(0) }
-                    var cloudLocalFreeSignal by remember { mutableIntStateOf(0) }
                     OobeRoute(
                         onComplete = {
                             if (backStack.size > 1) {
@@ -381,22 +378,7 @@ fun Navigation(
                                 backStack.add(startKey)
                             }
                         },
-                        onOpenCloudPaywall = { showCloudPaywall = true },
                         onImportOpml = { backStack.add(OpmlImporting()) },
-                        cloudPlanActivatedSignal = cloudPlanActivatedSignal,
-                        cloudLocalFreeSignal = cloudLocalFreeSignal
-                    )
-                    app.hushpod.billing.PaywallSheet(
-                        visible = showCloudPaywall,
-                        onDismiss = { showCloudPaywall = false },
-                        onPlanActivated = {
-                            cloudPlanActivatedSignal++
-                            showCloudPaywall = false
-                        },
-                        onSelectLocalFree = {
-                            cloudLocalFreeSignal++
-                            showCloudPaywall = false
-                        }
                     )
                 }
 

@@ -2717,55 +2717,6 @@ fun MediaPlayerBottomSheet(
             onDismiss = { showCustomizeSheet = false }
         )
     }
-    var pendingCloudReprocessStage by remember { mutableStateOf<String?>(null) }
-    var showCloudReprocessWarning by remember { mutableStateOf(false) }
-
-    if (showCloudReprocessWarning) {
-        val stageToRun = pendingCloudReprocessStage
-        AlertDialog(
-            onDismissRequest = {
-                showCloudReprocessWarning = false
-                pendingCloudReprocessStage = null
-            },
-            title = { Text(androidx.compose.ui.res.stringResource(app.hushpod.R.string.hushcast_reprocess_cloud_title)) },
-            text = { Text(androidx.compose.ui.res.stringResource(app.hushpod.R.string.hushcast_reprocess_cloud_body)) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showCloudReprocessWarning = false
-                        pendingCloudReprocessStage = null
-                        if (stageToRun != null) {
-                            scope.launch {
-                                app.hushpod.ui.hushcast.HushCastAnalyze.start(
-                                    context = context,
-                                    db = appDb,
-                                    episodeId = episodeId,
-                                    actionMode = HushCastEngineBridge.defaultActionMode,
-                                    reprocessStage = stageToRun,
-                                    forceCloudReprocess = true
-                                )
-                            }
-                        } else {
-                            triggerAnalyzeNow(forceCloudReprocess = true)
-                        }
-                    }
-                ) {
-                    Text(androidx.compose.ui.res.stringResource(app.hushpod.R.string.hushcast_reprocess_cloud_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showCloudReprocessWarning = false
-                        pendingCloudReprocessStage = null
-                    }
-                ) {
-                    Text(androidx.compose.ui.res.stringResource(android.R.string.cancel))
-                }
-            }
-        )
-    }
-
     if (showHushCastSheet) {
         PlayerHushCastSheet(
             episodeId = episodeId,
@@ -2785,31 +2736,10 @@ fun MediaPlayerBottomSheet(
             },
             onReprocessNow = {
                 showHushCastSheet = false
-                val shouldWarn = app.hushpod.background.work.CloudForcePolicy.shouldShowCloudHoursWarning(
-                    workerMode = app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context),
-                    isWorkerActive = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context),
-                    isExplicitReprocess = true,
-                    reprocessStage = null
-                )
-                if (shouldWarn) {
-                    pendingCloudReprocessStage = null
-                    showCloudReprocessWarning = true
-                } else {
                     triggerAnalyzeNow(forceCloudReprocess = true)
-                }
             },
             onProcessStage = { stage ->
                 showHushCastSheet = false
-                val shouldWarn = app.hushpod.background.work.CloudForcePolicy.shouldShowCloudHoursWarning(
-                    workerMode = app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context),
-                    isWorkerActive = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context),
-                    isExplicitReprocess = false,
-                    reprocessStage = stage
-                )
-                if (shouldWarn) {
-                    pendingCloudReprocessStage = stage
-                    showCloudReprocessWarning = true
-                } else {
                     scope.launch {
                         app.hushpod.ui.hushcast.HushCastAnalyze.start(
                             context = context,
@@ -2820,7 +2750,6 @@ fun MediaPlayerBottomSheet(
                             forceCloudReprocess = true
                         )
                     }
-                }
             },
             onCancelProcessing = {
                 scope.launch { app.hushpod.ui.hushcast.HushCastAnalyze.cancel(context, episodeId) }
@@ -2844,9 +2773,9 @@ fun MediaPlayerBottomSheet(
             text = {
                 Text(
                     when (ts) {
-                        is TranscriptLoadState.Transcribing -> "HushPod is currently transcribing this episode."
+                        is TranscriptLoadState.Transcribing -> "Yada Yada is currently transcribing this episode."
                         is TranscriptLoadState.NotProcessed -> if (ts.isDownloaded) {
-                            "Process this episode with HushPod to generate a synced transcript."
+                            "Process this episode with Yada Yada to generate a synced transcript."
                         } else {
                             "Download this episode to generate a synced transcript."
                         }
@@ -2887,7 +2816,7 @@ fun MediaPlayerBottomSheet(
         AlertDialog(
             onDismissRequest = { showNotDownloadedDialog = false },
             title = { Text("Download and process this episode?") },
-            text = { Text("HushPod needs the episode on your phone to transcribe it and find ads.") },
+            text = { Text("Yada Yada needs the episode on your phone to transcribe it and find ads.") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -3741,7 +3670,7 @@ private fun playerToolbarActionIcon(
 
 @Composable
 private fun PlayerActionToolbar(
-    /** Processing progress while the episode is being analyzed, drawn as a ring on the HushPod icon (R16). */
+    /** Processing progress while the episode is being analyzed, drawn as a ring on the Yada Yada icon (R16). */
     analysisPercent: Int?,
     shortcutActions: List<PlayerToolbarAction>,
     isProcessed: Boolean,
@@ -3808,12 +3737,12 @@ private fun PlayerActionToolbar(
                     }
 
                     if ((action == PlayerToolbarAction.HUSHCAST || action == PlayerToolbarAction.ANALYZE) && analysisPercent != null) {
-                        // R16: processing progress traced around the HushPod icon (1.0.27 behavior).
+                        // R16: processing progress traced around the Yada Yada icon (1.0.27 behavior).
                         CircularProgressIndicator(
                             progress = { (analysisPercent / 100f).coerceAtLeast(0.03f) },
                             modifier = Modifier
                                 .size(36.dp)
-                                .semantics { contentDescription = "HushPod, processing $analysisPercent%" },
+                                .semantics { contentDescription = "Yada Yada, processing $analysisPercent%" },
                             strokeWidth = 2.5.dp
                         )
                     }

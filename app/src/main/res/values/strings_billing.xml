@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="billing_cloud_title">HushPod Plus</string>
-    <string name="billing_cloud_subtitle">HushPod Plus adds custom icons, additional themes, and fast cloud filtering — no phone battery drain or big downloads.</string>
+    <string name="billing_cloud_title">Yada Yada Plus</string>
+    <string name="billing_cloud_subtitle">Yada Yada Plus adds custom icons, additional themes, and fast cloud filtering — no phone battery drain or big downloads.</string>
     <string name="billing_plus_badge">Plus</string>
     <string name="billing_perk_cloud_title">Cloud processing</string>
     <string name="billing_perk_cloud_desc">Episodes are ready without using your phone</string>
@@ -11,7 +11,7 @@
     <string name="appearance_app_icon_summary">%1$s · %2$d icons</string>
     <string name="appearance_app_icon_selected_free">Selected: %1$s (Free)</string>
     <string name="appearance_app_icon_selected_plus">Selected: %1$s (Plus)</string>
-    <string name="appearance_app_icon_promo_title">All icons come with every HushPod Plus plan</string>
+    <string name="appearance_app_icon_promo_title">All icons come with every Yada Yada Plus plan</string>
     <string name="appearance_app_icon_see_plans">See plans</string>
     <string name="billing_compare_free">Free</string>
     <string name="billing_compare_muting">Muting &amp; sponsor skip</string>
@@ -59,11 +59,11 @@
     <string name="appearance_app_icon_match_theme_desc">Updates your app color palette when you pick an icon</string>
     <string name="appearance_app_icon_pro_badge">Pro</string>
     <string name="billing_no_activity">Unable to launch purchase flow without an active screen.</string>
-    <string name="billing_active">HushPod Cloud is active!</string>
+    <string name="billing_active">Yada Yada Cloud is active!</string>
     <string name="billing_purchase_pending">Payment is pending confirmation in Google Play. Your plan will activate automatically once it clears.</string>
     <string name="billing_trial_days">%1$d-day free trial</string>
     <string name="billing_cloud_hours_used_up">Cloud hours used up</string>
-    <string name="hushcast_reprocess_cloud_title">Re-process in HushPod Cloud?</string>
+    <string name="hushcast_reprocess_cloud_title">Re-process in Yada Yada Cloud?</string>
     <string name="hushcast_reprocess_cloud_body">Re-processing runs a fresh cloud analysis instead of reusing the cached result, and uses your cloud hours again.</string>
     <string name="hushcast_reprocess_cloud_confirm">Re-process</string>
     <string name="billing_pending_external">Complete checkout in your browser, then tap Restore purchases.</string>

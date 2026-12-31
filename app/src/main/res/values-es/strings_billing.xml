@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">HushPod Plus añade iconos personalizados, temas adicionales y filtrado rápido en la nube — sin gastar batería ni grandes descargas.</string>
+    <string name="billing_cloud_title">Yada Yada Cloud</string>
+    <string name="billing_cloud_subtitle">Yada Yada Plus añade iconos personalizados, temas adicionales y filtrado rápido en la nube — sin gastar batería ni grandes descargas.</string>
     <string name="billing_selected">Seleccionado</string>
     <string name="billing_current_badge">Actual</string>
     <string name="billing_grace_suffix"> (Gracia)</string>
@@ -23,7 +23,7 @@
     <string name="billing_terms_of_service">Términos del servicio</string>
     <string name="billing_auto_renew_disclosure">Las suscripciones se renuevan automáticamente cada mes salvo que se cancelen al menos 24 horas antes de la fecha de renovación en Google Play. Las horas de recarga no caducan mientras tu cuenta siga activa.</string>
     <string name="billing_no_activity">No se puede iniciar el pago sin una pantalla activa.</string>
-    <string name="billing_active">¡HushPod Cloud está activo!</string>
+    <string name="billing_active">¡Yada Yada Cloud está activo!</string>
     <string name="billing_pending_external">Completa el pago en tu navegador y luego toca Restaurar compras.</string>
     <string name="billing_cancelled">Compra cancelada.</string>
     <string name="billing_restored">Plan %1$s restaurado (quedan %2$s).</string>
@@ -39,7 +39,7 @@
     <string name="billing_purchase_pending">El pago está pendiente de confirmación en Google Play. Tu plan se activará automáticamente en cuanto se confirme.</string>
     <string name="billing_trial_days">Prueba gratis de %1$d días</string>
     <string name="billing_cloud_hours_used_up">Horas en la nube agotadas</string>
-    <string name="hushcast_reprocess_cloud_title">¿Volver a procesar en HushPod Cloud?</string>
+    <string name="hushcast_reprocess_cloud_title">¿Volver a procesar en Yada Yada Cloud?</string>
     <string name="hushcast_reprocess_cloud_body">Volver a procesar ejecuta un análisis nuevo en la nube en lugar de reutilizar el resultado en caché y vuelve a consumir horas de la nube.</string>
     <string name="hushcast_reprocess_cloud_confirm">Volver a procesar</string>
     <string name="billing_auto_renew_disclosure_web">Las suscripciones se renuevan automáticamente cada mes a menos que se cancelen antes de la fecha de renovación en tu portal de facturación. Las horas adicionales no caducan mientras tu cuenta esté activa.</string>
@@ -60,7 +60,7 @@
     <string name="appearance_app_icon_summary">%1$s · %2$d iconos</string>
     <string name="appearance_app_icon_selected_free">Seleccionado: %1$s (Gratis)</string>
     <string name="appearance_app_icon_selected_plus">Seleccionado: %1$s (Plus)</string>
-    <string name="appearance_app_icon_promo_title">Todos los iconos vienen con cada plan HushPod Plus</string>
+    <string name="appearance_app_icon_promo_title">Todos los iconos vienen con cada plan Yada Yada Plus</string>
     <string name="appearance_app_icon_see_plans">Ver planes</string>
     <string name="billing_compare_free">Gratis</string>
     <string name="billing_compare_muting">Silencios y salto de anuncios</string>

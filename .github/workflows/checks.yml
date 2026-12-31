@@ -1,0 +1,118 @@
+name: Yada Yada checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, bootstrap/yada-yada]
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '17'
+          distribution: temurin
+      - name: Install Android packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Compile Android and resolve dependency locks
+        run: ./gradlew --max-workers=3 :app:compileFossDebugKotlin :app:compileFossReleaseKotlin :app:compileFossDebugUnitTestKotlin :core:automute-engine:compileDebugUnitTestKotlin --write-locks
+      - name: Check Android
+        run: ./gradlew --max-workers=3 :core:automute-engine:testDebugUnitTest :app:testFossDebugUnitTest :core:automute-engine:lintDebug :app:lintFossDebug :app:lintFossRelease --write-locks
+      - name: Build ARM64 release
+        run: ./gradlew --max-workers=3 :app:assembleFossRelease --write-locks
+      - name: Verify release
+        run: |
+          scripts/verify-release-artifact.sh --flavor foss \
+            --artifact app/build/outputs/apk/foss/release/app-foss-release-unsigned.apk \
+            --mapping app/build/outputs/mapping/fossRelease/mapping.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-reports
+          path: |
+            **/gradle.lockfile
+            **/build/reports/lint-results-*.xml
+            **/build/test-results/**/*.xml
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-apk
+          path: app/build/outputs/apk/foss/release/*-unsigned.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  worker:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.14.0'
+          enable-cache: false
+      - run: uv sync --locked --extra dev
+      - run: uv run --no-sync ruff check
+      - run: uv run --no-sync ruff format --check hushpod_worker/cli.py tests/test_worker_setup.py
+      - run: uv run --no-sync pytest -q
+      - name: Check native Windows imports
+        if: runner.os == 'Windows'
+        run: |
+          uv sync --locked --extra ml --extra dev --no-build-package llama-cpp-python
+          uv run --no-sync python -c "import av, llama_cpp, onnxruntime, pywhispercpp.model"
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan resolved dependencies
+        run: |
+          curl -fsSL --retry 3 https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64 -o "$RUNNER_TEMP/osv"
+          echo "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f  $RUNNER_TEMP/osv" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv"
+          test -s desktop-worker/uv.lock
+          "$RUNNER_TEMP/osv" scan source --recursive .
+
+  workflows:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint actions
+        run: |
+          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck='' -pyflakes=''

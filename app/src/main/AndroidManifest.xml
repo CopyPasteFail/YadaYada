@@ -45,23 +45,14 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="hushpod" android:host="pair" />
-                <data android:scheme="hushcast" android:host="pair" />
+                <data android:scheme="yadayada" android:host="pair" />
             </intent-filter>
             <!-- Scanner station custom scheme fallback (works on Play, GitHub FOSS, and F-Droid builds) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="hushpod" android:host="station" />
-            </intent-filter>
-            <!-- Verified Android App Links for shared Scanner stations (https://hushpod.app/s#...) -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="hushpod.app" android:path="/s" />
-                <data android:scheme="https" android:host="hushpod.app" android:pathPrefix="/s/" />
+                <data android:scheme="yadayada" android:host="station" />
             </intent-filter>
             <!-- Open or share .hushstation.json station files -->
             <intent-filter>

@@ -432,7 +432,7 @@ val MIGRATION_21_22 = object : Migration(21, 22) {
 }
 
 /**
- * 1.2.0: Scanner by HushPod Stage 1 — stations, station shows, dismissals, detours,
+ * 1.2.0: Scanner by Yada Yada Stage 1 — stations, station shows, dismissals, detours,
  * playlist Scanner extensions with backfilled UUIDs, and podcast GUID / show-type override.
  */
 val MIGRATION_22_23 = object : Migration(22, 23) {

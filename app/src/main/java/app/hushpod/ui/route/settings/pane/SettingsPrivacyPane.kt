@@ -44,14 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.WorkerMode
-import app.hushpod.ACCOUNT_DELETION_URL
 import app.hushpod.DATA_SAFETY_URL
 import app.hushpod.PRIVACY_POLICY_URL
 import app.hushpod.R
 import app.hushpod.TERMS_OF_SERVICE_URL
-import app.hushpod.automute.desktop.DeletionCodeResponseDto
-import app.hushpod.billing.HushCastBillingGraph
-import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.ui.component.settings.SettingsListItem
 import app.hushpod.ui.component.settings.SettingsSwitchListItem
 import app.hushpod.ui.component.settings.settingsGroup
@@ -80,116 +76,8 @@ fun SettingsPrivacyPane(
 
     val db = LocalDatabase.current
     val settingsRepository = LocalSettingsRepository.current
-    val cloudOffered = HushCastCloudFeature.enabled
-    val entitlementRepo = remember(context) { HushCastBillingGraph.entitlementRepository(context) }
-    val cloudEntitlement by entitlementRepo.entitlementState.collectAsStateWithLifecycle()
 
     val vm = viewModel { SettingsViewModel(db, settingsRepository) }
-    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
-    var isDeletingAccount by remember { mutableStateOf(false) }
-    var deletionCredentials by remember { mutableStateOf<DeletionCodeResponseDto?>(null) }
-    var isRotatingCode by remember { mutableStateOf(false) }
-
-    deletionCredentials?.let { creds ->
-        AlertDialog(
-            onDismissRequest = { deletionCredentials = null },
-            title = { Text(stringResource(R.string.privacy_cloud_web_delete_title)) },
-            text = {
-                Text(
-                    stringResource(
-                        R.string.privacy_cloud_web_delete_msg,
-                        creds.userId,
-                        creds.deletionCode
-                    )
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                        cm?.setPrimaryClip(
-                            android.content.ClipData.newPlainText(
-                                "HushPod Deletion Credentials",
-                                "Account ID: ${creds.userId}\nDeletion Code: ${creds.deletionCode}"
-                            )
-                        )
-                        deletionCredentials = null
-                        scope.launch {
-                            snackbarHostState.showSnackbar(resources.getString(R.string.privacy_cloud_copied))
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.privacy_cloud_copy))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        deletionCredentials = null
-                        uriHandler.openUri(ACCOUNT_DELETION_URL)
-                    }
-                ) {
-                    Text(stringResource(R.string.privacy_cloud_open_web))
-                }
-            }
-        )
-    }
-
-    if (showDeleteConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                if (!isDeletingAccount) showDeleteConfirmDialog = false
-            },
-            icon = {
-                Icon(
-                    Icons.Rounded.DeleteForever,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error
-                )
-            },
-            title = { Text(stringResource(R.string.privacy_cloud_delete_title)) },
-            text = { Text(stringResource(R.string.privacy_cloud_delete_text)) },
-            confirmButton = {
-                TextButton(
-                    enabled = !isDeletingAccount,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    onClick = {
-                        isDeletingAccount = true
-                        scope.launch {
-                            val result = entitlementRepo.deleteCloudAccount()
-                            isDeletingAccount = false
-                            showDeleteConfirmDialog = false
-                            result.onSuccess {
-                                if (HushCastPrefs.getWorkerMode(context) == WorkerMode.HUSHCAST_CLOUD) {
-                                    HushCastPrefs.setWorkerMode(context, WorkerMode.OFF)
-                                }
-                                snackbarHostState.showSnackbar(resources.getString(R.string.privacy_cloud_deleted))
-                            }.onFailure {
-                                snackbarHostState.showSnackbar(resources.getString(R.string.privacy_cloud_delete_failed))
-                            }
-                        }
-                    }
-                ) {
-                    Text(
-                        stringResource(
-                            if (isDeletingAccount) R.string.privacy_cloud_deleting else R.string.privacy_cloud_delete_confirm
-                        )
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !isDeletingAccount,
-                    onClick = { showDeleteConfirmDialog = false }
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
-        )
-    }
-
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
@@ -242,7 +130,7 @@ fun SettingsPrivacyPane(
                         label = stringResource(R.string.privacy_data_title),
                         // Says exactly what leaves the phone, and nothing it can't promise.
                         description = stringResource(
-                            if (cloudOffered) R.string.privacy_data_body_cloud else R.string.privacy_data_body_device
+                            R.string.privacy_data_body_device
                         ),
                         index = pos.index,
                         count = pos.count,
@@ -272,7 +160,7 @@ fun SettingsPrivacyPane(
                         },
                         label = stringResource(R.string.privacy_terms),
                         description = stringResource(
-                            if (cloudOffered) R.string.privacy_terms_body_cloud else R.string.privacy_terms_body
+                            R.string.privacy_terms_body
                         ),
                         index = pos.index,
                         count = pos.count,
@@ -283,77 +171,6 @@ fun SettingsPrivacyPane(
                 }
             }
 
-            // Only once the cloud is offered: without it there is no cloud account to delete.
-            if (cloudOffered) {
-                val hasCloudAccount = !HushCastPrefs.getCloudUserId(context).isNullOrBlank() ||
-                    cloudEntitlement.hasActiveCloudAccess
-                settingsGroup(header = resources.getString(R.string.privacy_cloud_section)) {
-                    if (!hasCloudAccount) {
-                        row { pos ->
-                            SettingsListItem(
-                                icon = {
-                                    Icon(
-                                        Icons.Rounded.CloudDone,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                label = stringResource(R.string.privacy_cloud_no_account),
-                                index = pos.index,
-                                count = pos.count,
-                                onClick = {}
-                            )
-                        }
-                    } else {
-                        row { pos ->
-                            SettingsListItem(
-                                icon = {
-                                    Icon(
-                                        Icons.Rounded.Key,
-                                        contentDescription = null
-                                    )
-                                },
-                                label = stringResource(R.string.privacy_cloud_web_delete),
-                                description = stringResource(R.string.privacy_cloud_web_delete_body),
-                                index = pos.index,
-                                count = pos.count,
-                                onClick = {
-                                    if (isRotatingCode) return@SettingsListItem
-                                    isRotatingCode = true
-                                    scope.launch {
-                                        val res = entitlementRepo.rotateDeletionCode()
-                                        isRotatingCode = false
-                                        res.onSuccess { creds ->
-                                            deletionCredentials = creds
-                                        }.onFailure {
-                                            snackbarHostState.showSnackbar(
-                                                it.message ?: resources.getString(R.string.privacy_cloud_delete_failed)
-                                            )
-                                        }
-                                    }
-                                }
-                            )
-                        }
-                        row { pos ->
-                            SettingsListItem(
-                                icon = {
-                                    Icon(
-                                        Icons.Rounded.DeleteOutline,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                },
-                                label = stringResource(R.string.privacy_cloud_delete),
-                                description = stringResource(R.string.privacy_cloud_delete_body),
-                                index = pos.index,
-                                count = pos.count,
-                                onClick = {
-                                    showDeleteConfirmDialog = true
-                                }
-                            )
-                        }
-                    }
-                }
             }
         }
     }

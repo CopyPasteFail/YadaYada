@@ -4657,7 +4657,7 @@ fun StationShareSheet(
 }
 
 /**
- * Station Import Sheet for `https://hushpod.app/s#<payload>`, `hushpod://station#<payload>`,
+ * Station Import Sheet for `https://hushpod.app/s#<payload>`, `yadayada://station#<payload>`,
  * and `.hushstation.json` files. Matches existing subscriptions by `<podcast:guid>` then normalized feed URL,
  * subscribes selected missing shows, and keeps errors visible on partial failures.
  */

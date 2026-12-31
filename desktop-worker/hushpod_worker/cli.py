@@ -139,7 +139,9 @@ def _download_with_resume(
         resume_mb = part.stat().st_size // (1024 * 1024) if part.exists() else 0
         print(f"  Downloading {dest.name}" + (f" (resuming from {resume_mb} MB)" if resume_mb else "") + " ...")
     try:
-        downloaded = download_verified(url, dest, sha256=expected_sha, size=size, verifier=verifier, on_progress=_progress)
+        downloaded = download_verified(
+            url, dest, sha256=expected_sha, size=size, verifier=verifier, on_progress=_progress
+        )
     except Exception as exc:
         print()
         print(f"  [FAIL] {dest.name}: {exc}")
@@ -266,6 +268,13 @@ def build_systemd_unit(program_args: list[str], data_dir: Path) -> str:
 
 def _print_service_snippet(data_dir: Path, port: int) -> None:
     args = _service_program_args(data_dir, port)
+    if platform.system() == "Windows":
+        print("For automatic startup, use Task Scheduler at logon with the current user.")
+        print(f"  Program: {args[0]}")
+        print(
+            f'  Arguments: --data-dir "{data_dir}" --port {port} --tls-cert "{data_dir / "cert.pem"}" --tls-key "{data_dir / "key.pem"}"'
+        )
+        return
     if platform.system() == "Darwin":
         plist_text = build_launchd_plist(args, data_dir)
         plist_copy = data_dir / f"{LAUNCHD_LABEL}.plist"
@@ -295,12 +304,15 @@ def _print_service_snippet(data_dir: Path, port: int) -> None:
 def _run_setup(data_dir: Path, ad_tagger_onnx: Optional[Path], profile: str, skip_smoke: bool) -> int:
     models_dir = data_dir / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
-    print(f"HushPod Worker Setup v{__version__} (profile={profile})")
+    print(f"Yada Yada Worker Setup v{__version__} (profile={profile})")
     print(f"Models directory: {models_dir}")
 
     for tool in ("ffmpeg", "ffprobe"):
         path = shutil.which(tool)
-        print(f"  {tool:<10}: {path or 'MISSING (install ffmpeg)'}")
+        if not path:
+            print(f"Missing {tool}. Install FFmpeg and add its bin directory to PATH.")
+            return 1
+        print(f"  {tool:<10}: {path}")
 
     verifier = ModelVerifier(models_dir)
     for model in PROFILES[profile]:
@@ -323,10 +335,12 @@ def _run_setup(data_dir: Path, ad_tagger_onnx: Optional[Path], profile: str, ski
     print(f"  ML imports ready : {backend.ml_imports_ready()}")
     print(f"  Models ready     : {backend.models_ready()}")
     print(f"  Accelerator      : {detect_accelerator()}")
-    if backend.models_ready() and not skip_smoke:
-        _run_smoke_test(backend)
+    if not backend.ml_imports_ready() or not backend.models_ready() or not onnx_dest.is_file():
+        return 1
+    if not skip_smoke and not _run_smoke_test(backend):
+        return 1
     _print_service_snippet(data_dir, 8765)
-    return 0 if backend.models_ready() else 1
+    return 0
 
 
 def cert_sha256_fingerprint(cert_path: Path) -> str:
@@ -427,7 +441,9 @@ def _run_health_check(argv: list[str]) -> int:
         prog="hushpod-worker health-check",
         description="Check a deployed worker's /v1/health (status 200 and the current schema).",
     )
-    parser.add_argument("--url", required=True, help="Worker base URL, e.g. https://<you>--hushpod-worker-fastapi-app.modal.run")
+    parser.add_argument(
+        "--url", required=True, help="Worker base URL, e.g. https://<you>--hushpod-worker-fastapi-app.modal.run"
+    )
     parser.add_argument("--attempts", type=int, default=6)
     parser.add_argument("--delay", type=float, default=10.0, help="Seconds between attempts")
     parser.add_argument("--timeout", type=float, default=60.0, help="Per-request timeout in seconds")
@@ -468,16 +484,16 @@ def main() -> None:
         )
         setup_parser.add_argument("--skip-smoke-test", action="store_true")
         s_args = setup_parser.parse_args(sys.argv[2:])
-        raise SystemExit(
-            _run_setup(s_args.data_dir, s_args.ad_tagger_onnx, s_args.profile, s_args.skip_smoke_test)
-        )
+        raise SystemExit(_run_setup(s_args.data_dir, s_args.ad_tagger_onnx, s_args.profile, s_args.skip_smoke_test))
 
     if len(sys.argv) > 1 and sys.argv[1] == "pair":
         pair_parser = argparse.ArgumentParser(prog="hushpod-worker pair")
         pair_parser.add_argument("--data-dir", type=Path, default=Path.home() / ".hushpod-worker")
         pair_parser.add_argument("--port", type=int, default=8765)
         pair_parser.add_argument("--token", default=None)
-        pair_parser.add_argument("--tls-cert", type=Path, default=None, help="Show an https URL and the cert fingerprint")
+        pair_parser.add_argument(
+            "--tls-cert", type=Path, default=None, help="Show an https URL and the cert fingerprint"
+        )
         p_args = pair_parser.parse_args(sys.argv[2:])
         raise SystemExit(_run_pair(p_args.data_dir, p_args.port, p_args.token, p_args.tls_cert))
 
@@ -554,16 +570,7 @@ def main() -> None:
     if not args.insecure_no_auth:
         token = _load_or_create_token(args.data_dir, args.token)
 
-    repo_onnx = (
-        Path(__file__).resolve().parents[2]
-        / "core"
-        / "automute-engine"
-        / "src"
-        / "main"
-        / "assets"
-        / "ad_tagger.onnx"
-    )
-    onnx_path = args.ad_tagger_onnx or (repo_onnx if repo_onnx.exists() else None)
+    onnx_path = args.ad_tagger_onnx or args.data_dir / "models" / "ad_tagger.onnx"
 
     backend = LocalMlBackend(args.data_dir / "models", ad_tagger_onnx=onnx_path)
     app = create_app(
@@ -579,24 +586,22 @@ def main() -> None:
     display_host = lan_ip or "127.0.0.1"
     scheme = "https" if ssl_kwargs else "http"
     worker_url = f"{scheme}://{display_host}:{args.port}"
-    print(f"HushPod Desktop Worker v{__version__} ({detect_accelerator().upper()})")
+    print(f"Yada Yada Desktop Worker v{__version__} ({detect_accelerator().upper()})")
     print(f"  URL:           {worker_url}")
     for extra_ip in lan_ips[1:]:
         print(f"  Alt URL:       {scheme}://{extra_ip}:{args.port}")
     if token:
-        print(f"  Pairing Token: {token}")
-    else:
-        print("  Pairing Token: DISABLED (--insecure-no-auth)")
+        print("Use the pair command in a private terminal to display the token.")
     if ssl_kwargs:
         print(f"  TLS SHA-256:   {cert_sha256_fingerprint(Path(ssl_kwargs['ssl_certfile']))}")
         print("                 (enter this as the certificate fingerprint on the phone to pin it)")
     print(f"  Models Ready:  {backend.models_ready()} (dir: {backend.models_dir})")
     print(f"  Whisper Model: {backend.whisper_model_name()}")
-    print(f"  Chat Model:    {backend.chat_model_path().name if backend.chat_model_ready() else 'Extractive fallback (drop any Instruct GGUF in models dir to enable LLM summaries)'}")
+    print(
+        f"  Chat Model:    {backend.chat_model_path().name if backend.chat_model_ready() else 'Extractive fallback (drop any Instruct GGUF in models dir to enable LLM summaries)'}"
+    )
     if lan_ip is None:
         print("  WARNING: Could not detect a non-loopback LAN IP; skipping pairing QR code.")
-    elif token:
-        print_pairing_qr(worker_url, token)
 
     zc: Optional[Zeroconf] = None
     info: Optional[ServiceInfo] = None

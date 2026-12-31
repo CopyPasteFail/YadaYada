@@ -443,8 +443,7 @@ class PodcastEpisodeDownloadWorker(
                 settingsRepository.behavior.applySettingsForAutoDownloads.first()
 
             val effectiveMethod = downloadMethod
-                ?: if (auto) app.hushpod.automute.engine.HushCastPrefs.getAutoDownloadMethod(context)
-                else app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO
+                ?: app.hushpod.automute.engine.HushCastPrefs.getAutoDownloadMethod(context)
 
             val podcastData = workDataOf(
                 KEY_EPISODE_ID to episodeId,

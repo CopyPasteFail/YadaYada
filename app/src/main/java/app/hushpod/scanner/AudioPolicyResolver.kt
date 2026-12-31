@@ -222,7 +222,7 @@ object AudioPolicyResolver {
     }
 
     /**
-     * What "Use default" resolves to given the user's current global HushPod settings and optional per-show
+     * What "Use default" resolves to given the user's current global Yada Yada settings and optional per-show
      * customizations, as data. The UI words it in the listener's language; [describeDefaultAudioPolicy] is
      * the English version.
      */
@@ -256,7 +256,7 @@ object AudioPolicyResolver {
 
     /**
      * Human-readable explanation of what "Use default" resolves to given the user's current
-     * global HushPod settings and optional per-show customizations (English; the UI uses
+     * global Yada Yada settings and optional per-show customizations (English; the UI uses
      * [summarizeDefaultAudioPolicy]).
      */
     fun describeDefaultAudioPolicy(

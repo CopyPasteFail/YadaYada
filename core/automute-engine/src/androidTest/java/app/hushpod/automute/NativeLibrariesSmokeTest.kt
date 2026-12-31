@@ -6,7 +6,7 @@ import app.hushpod.automute.engine.Tagger
 import app.hushpod.automute.nativebridge.AudioJni
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -38,8 +38,11 @@ class NativeLibrariesSmokeTest {
 
     @Test
     fun tagger_runsInferenceViaSharedOnnxRuntimeCApi() {
-        val modelFile = File("/data/local/tmp/ad_tagger.onnx")
-        assumeTrue("Push model/ad_tagger.onnx to /data/local/tmp/ad_tagger.onnx to run real inference", modelFile.exists())
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val modelFile = File(context.cacheDir, "ad_tagger.onnx")
+        context.assets.open("ad_tagger.onnx").use { input ->
+            modelFile.outputStream().use { output -> input.copyTo(output) }
+        }
 
         Tagger(modelFile).use { tagger ->
             val emb = FloatArray(Tagger.EMB_DIM) { 0.01f }

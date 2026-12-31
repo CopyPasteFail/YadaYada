@@ -19,10 +19,6 @@ class OobeStateMachineTest {
         val defaultSteps = OobeStepNavigator.visibleSteps(null)
         assertEquals(onDeviceSteps, defaultSteps)
 
-        val cloudSteps = OobeStepNavigator.visibleSteps(OobeAiMode.HUSHCAST_CLOUD)
-        assertEquals(5, cloudSteps.size)
-        assertFalse(OobeStep.MODEL_DOWNLOAD in cloudSteps)
-        assertEquals(OobeStep.SCANNER, cloudSteps.last())
 
         val ownComputerSteps = OobeStepNavigator.visibleSteps(OobeAiMode.OWN_COMPUTER)
         assertEquals(5, ownComputerSteps.size)
@@ -46,24 +42,20 @@ class OobeStateMachineTest {
     }
 
     @Test
-    fun `nextStep skips MODEL_DOWNLOAD for HUSHCAST_CLOUD and OWN_COMPUTER`() {
-        assertEquals(
-            OobeStep.CONTENT_FILTERS,
-            OobeStepNavigator.nextStep(OobeStep.AI_MODE, OobeAiMode.HUSHCAST_CLOUD)
-        )
+    fun `nextStep skips MODEL_DOWNLOAD for OWN_COMPUTER`() {
         assertEquals(
             OobeStep.CONTENT_FILTERS,
             OobeStepNavigator.nextStep(OobeStep.AI_MODE, OobeAiMode.OWN_COMPUTER)
         )
         assertEquals(
             OobeStep.AI_MODE,
-            OobeStepNavigator.previousStep(OobeStep.CONTENT_FILTERS, OobeAiMode.HUSHCAST_CLOUD)
+            OobeStepNavigator.previousStep(OobeStep.CONTENT_FILTERS, OobeAiMode.OWN_COMPUTER)
         )
     }
 
     @Test
     fun `progressFraction scales from first to fifth step`() {
-        val mode = OobeAiMode.HUSHCAST_CLOUD
+        val mode = OobeAiMode.OWN_COMPUTER
         assertEquals(0.20f, OobeStepNavigator.progressFraction(OobeStep.WELCOME, mode), 0.001f)
         assertEquals(0.40f, OobeStepNavigator.progressFraction(OobeStep.AI_MODE, mode), 0.001f)
         assertEquals(0.60f, OobeStepNavigator.progressFraction(OobeStep.CONTENT_FILTERS, mode), 0.001f)
@@ -84,11 +76,6 @@ class OobeStateMachineTest {
         assertTrue(
             OobeStepNavigator.canProceed(
                 OobeStateSnapshot(currentStep = OobeStep.AI_MODE, selectedAiMode = OobeAiMode.ON_DEVICE)
-            )
-        )
-        assertTrue(
-            OobeStepNavigator.canProceed(
-                OobeStateSnapshot(currentStep = OobeStep.AI_MODE, selectedAiMode = OobeAiMode.HUSHCAST_CLOUD)
             )
         )
         assertFalse(
@@ -162,17 +149,11 @@ class OobeStateMachineTest {
     fun `initialAiMode starts from what the user already has`() {
         assertEquals(
             OobeAiMode.OWN_COMPUTER,
-            OobeStepNavigator.initialAiMode(WorkerMode.SELF_HOSTED, selfHostedUrlSet = true, modelsReady = false, cloudOffered = false)
+            OobeStepNavigator.initialAiMode(WorkerMode.SELF_HOSTED, selfHostedUrlSet = true)
         )
         assertEquals(
             OobeAiMode.ON_DEVICE,
-            OobeStepNavigator.initialAiMode(WorkerMode.OFF, selfHostedUrlSet = false, modelsReady = true, cloudOffered = false)
-        )
-        assertNull(OobeStepNavigator.initialAiMode(WorkerMode.OFF, selfHostedUrlSet = false, modelsReady = false, cloudOffered = true))
-        assertNull(OobeStepNavigator.initialAiMode(WorkerMode.HUSHCAST_CLOUD, selfHostedUrlSet = false, modelsReady = false, cloudOffered = false))
-        assertEquals(
-            OobeAiMode.HUSHCAST_CLOUD,
-            OobeStepNavigator.initialAiMode(WorkerMode.HUSHCAST_CLOUD, selfHostedUrlSet = false, modelsReady = false, cloudOffered = true)
+            OobeStepNavigator.initialAiMode(WorkerMode.OFF, selfHostedUrlSet = false)
         )
     }
 
@@ -180,7 +161,6 @@ class OobeStateMachineTest {
     fun `each wizard choice maps to one processing mode`() {
         assertEquals(WorkerMode.OFF, OobeStepNavigator.workerModeFor(OobeAiMode.ON_DEVICE))
         assertEquals(WorkerMode.SELF_HOSTED, OobeStepNavigator.workerModeFor(OobeAiMode.OWN_COMPUTER))
-        assertEquals(WorkerMode.HUSHCAST_CLOUD, OobeStepNavigator.workerModeFor(OobeAiMode.HUSHCAST_CLOUD))
     }
 
     @Test

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="billing_cloud_title">HushPod Cloud</string>
-    <string name="billing_cloud_subtitle">HushPod Plus ajoute des icônes personnalisées, des thèmes supplémentaires et un filtrage cloud rapide — sans vider la batterie ni gros téléchargements.</string>
+    <string name="billing_cloud_title">Yada Yada Cloud</string>
+    <string name="billing_cloud_subtitle">Yada Yada Plus ajoute des icônes personnalisées, des thèmes supplémentaires et un filtrage cloud rapide — sans vider la batterie ni gros téléchargements.</string>
     <string name="billing_selected">Sélectionné</string>
     <string name="billing_current_badge">Actuel</string>
     <string name="billing_grace_suffix"> (Grâce)</string>
@@ -23,7 +23,7 @@
     <string name="billing_terms_of_service">Conditions d\'utilisation</string>
     <string name="billing_auto_renew_disclosure">Les abonnements sont renouvelés automatiquement chaque mois sauf annulation au moins 24 heures avant l\'échéance dans Google Play. Les heures de recharge n\'expirent pas tant que votre compte est actif.</string>
     <string name="billing_no_activity">Impossible de lancer l\'achat sans écran actif.</string>
-    <string name="billing_active">HushPod Cloud est actif !</string>
+    <string name="billing_active">Yada Yada Cloud est actif !</string>
     <string name="billing_pending_external">Terminez le paiement dans votre navigateur, puis touchez Restaurer les achats.</string>
     <string name="billing_cancelled">Achat annulé.</string>
     <string name="billing_restored">%1$s restauré (%2$s restantes).</string>
@@ -39,7 +39,7 @@
     <string name="billing_purchase_pending">Paiement en attente de confirmation sur Google Play. Votre abonnement s\'activera automatiquement une fois validé.</string>
     <string name="billing_trial_days">Essai gratuit de %1$d jours</string>
     <string name="billing_cloud_hours_used_up">Heures cloud épuisées</string>
-    <string name="hushcast_reprocess_cloud_title">Retraiter dans HushPod Cloud ?</string>
+    <string name="hushcast_reprocess_cloud_title">Retraiter dans Yada Yada Cloud ?</string>
     <string name="hushcast_reprocess_cloud_body">Le retraitement lance une nouvelle analyse cloud au lieu de réutiliser le résultat en cache et consomme à nouveau vos heures cloud.</string>
     <string name="hushcast_reprocess_cloud_confirm">Retraiter</string>
     <string name="billing_auto_renew_disclosure_web">Les abonnements se renouvellent automatiquement chaque mois sauf annulation avant la date de renouvellement dans votre portail de facturation. Les heures supplémentaires n\'expirent pas tant que votre compte est actif.</string>
@@ -60,7 +60,7 @@
     <string name="appearance_app_icon_summary">%1$s · %2$d icônes</string>
     <string name="appearance_app_icon_selected_free">Sélectionné : %1$s (Gratuit)</string>
     <string name="appearance_app_icon_selected_plus">Sélectionné : %1$s (Plus)</string>
-    <string name="appearance_app_icon_promo_title">Toutes les icônes sont incluses dans chaque forfait HushPod Plus</string>
+    <string name="appearance_app_icon_promo_title">Toutes les icônes sont incluses dans chaque forfait Yada Yada Plus</string>
     <string name="appearance_app_icon_see_plans">Voir les forfaits</string>
     <string name="billing_compare_free">Gratuit</string>
     <string name="billing_compare_muting">Silence &amp; saut de sponsors</string>

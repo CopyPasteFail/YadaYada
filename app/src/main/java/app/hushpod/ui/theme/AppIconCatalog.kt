@@ -67,7 +67,7 @@ object AppIconCatalog {
             id = "plus-classic",
             snakeId = "plus_classic",
             aliasName = ".IconPlusClassic",
-            name = "HushPod⁺ Classic",
+            name = "Yada Yada⁺ Classic",
             isPro = true,
             bgColorHex = 0xFF0B2B26,
             micColorHex = 0xFFFFFFFF,

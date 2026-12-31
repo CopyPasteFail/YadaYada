@@ -16,7 +16,7 @@
     <string name="station_editor_choose_shows">Podcast seç</string>
     <string name="station_editor_choose_shows_count">Podcast seç (%1$d)</string>
     <string name="station_editor_clean_audio_and_speed">Temiz ses ve hız</string>
-    <string name="station_editor_clip_label">HushPod istasyon bağlantısı</string>
+    <string name="station_editor_clip_label">Yada Yada istasyon bağlantısı</string>
     <string name="station_editor_color">Renk</string>
     <string name="station_editor_color_preview">Önizleme</string>
     <string name="station_editor_copy_link">Bağlantıyı kopyala</string>
@@ -103,7 +103,7 @@
     <string name="station_editor_preset_custom">Özel</string>
     <string name="station_editor_preset_custom_summary">Bu istasyona özel ayarlar</string>
     <string name="station_editor_preset_default">Varsayılanı kullan</string>
-    <string name="station_editor_preset_default_summary">HushPod ayarlarınızı ve her podcast’in kendi ayarlarını izler</string>
+    <string name="station_editor_preset_default_summary">Yada Yada ayarlarınızı ve her podcast’in kendi ayarlarını izler</string>
     <string name="station_editor_preset_family">Aileye uygun</string>
     <string name="station_editor_preset_family_summary">Sıkı kelime susturma, müstehcen ve dini içeriği ve reklamları atlar, bölümler kontrol edilene kadar bekler</string>
     <string name="station_editor_preset_original">Orijinal ses</string>
@@ -130,8 +130,8 @@
     <string name="station_editor_serial">Dizi</string>
     <string name="station_editor_share">Paylaş</string>
     <string name="station_editor_share_link">İstasyon bağlantısını paylaş</string>
-    <string name="station_editor_share_subject">%1$s · HushPod’da bir Scanner istasyonu</string>
-    <string name="station_editor_share_text">HushPod’daki “%1$s” istasyonumu dinleyin:\n%2$s</string>
+    <string name="station_editor_share_subject">%1$s · Yada Yada’da bir Scanner istasyonu</string>
+    <string name="station_editor_share_text">Yada Yada’daki “%1$s” istasyonumu dinleyin:\n%2$s</string>
     <string name="station_editor_share_title">“%1$s” paylaş</string>
     <string name="station_editor_show_preview">Önizlemeyi göster</string>
     <string name="station_editor_shows">Podcast’ler</string>

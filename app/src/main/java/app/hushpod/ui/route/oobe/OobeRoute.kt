@@ -69,14 +69,10 @@ import app.hushpod.automute.worker.ModelDownloadWorker
 import app.hushpod.automute.worker.RuleReevaluationWorker
 import app.hushpod.R
 import app.hushpod.background.HushCastEngineBridge
-import app.hushpod.billing.HushCastCloudFeature
 import app.hushpod.manager.PodcastManager
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.theme.AppMotion
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -90,10 +86,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun OobeRoute(
     onComplete: () -> Unit,
-    onOpenCloudPaywall: () -> Unit = {},
     onImportOpml: () -> Unit = {},
-    cloudPlanActivatedSignal: Int = 0,
-    cloudLocalFreeSignal: Int = 0
 ) {
     val context = LocalContext.current
     val db = LocalDatabase.current
@@ -101,7 +94,6 @@ fun OobeRoute(
     val resources = LocalResources.current
     val settingsRepository = LocalSettingsRepository.current
     val scope = rememberCoroutineScope()
-    val cloudOffered = HushCastCloudFeature.enabled
 
     val modelManager = remember(context) { ModelManager(context.applicationContext) }
     val deviceProfile = remember(context) { DeviceCapability.detect(context) }
@@ -124,20 +116,12 @@ fun OobeRoute(
             OobeStepNavigator.initialAiMode(
                 workerMode = HushCastPrefs.getWorkerMode(context),
                 selfHostedUrlSet = HushCastPrefs.getSelfHostedWorkerUrl(context).isNotBlank(),
-                modelsReady = modelsReady,
-                cloudOffered = cloudOffered
             )
         )
     }
     // A computer that is already paired counts as checked.
     var workerVerified by rememberSaveable { mutableStateOf(selectedAiMode == OobeAiMode.OWN_COMPUTER) }
 
-    LaunchedEffect(cloudPlanActivatedSignal) {
-        if (cloudPlanActivatedSignal > 0) selectedAiMode = OobeAiMode.HUSHCAST_CLOUD
-    }
-    LaunchedEffect(cloudLocalFreeSignal) {
-        if (cloudLocalFreeSignal > 0) selectedAiMode = OobeAiMode.ON_DEVICE
-    }
 
     // On-device models: downloaded by ModelDownloadWorker, so the download has a notification,
     // waits for Wi-Fi by itself, and keeps going after the wizard (or the app) is closed.
@@ -500,13 +484,11 @@ fun OobeRoute(
                 label = "oobe_step_transition"
             ) { step ->
                 when (step) {
-                    OobeStep.WELCOME -> OobeWelcomeStep(cloudOffered = cloudOffered)
+                    OobeStep.WELCOME -> OobeWelcomeStep()
 
                     OobeStep.AI_MODE -> OobeAiModeStep(
                         selectedMode = selectedAiMode,
-                        cloudOffered = cloudOffered,
                         onSelectMode = { mode -> selectedAiMode = mode },
-                        onOpenCloudPaywall = onOpenCloudPaywall,
                         workerUrl = workerUrl,
                         workerToken = workerToken,
                         workerStatus = workerStatus,
@@ -519,34 +501,6 @@ fun OobeRoute(
                         onWorkerTokenChange = {
                             workerToken = it
                             workerVerified = false
-                        },
-                        onScanQr = {
-                            workerBusy = true
-                            workerStatus = resources.getString(R.string.oobe_status_opening_scanner)
-                            val options = GmsBarcodeScannerOptions.Builder()
-                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                                .build()
-                            GmsBarcodeScanning.getClient(context, options)
-                                .startScan()
-                                .addOnSuccessListener { barcode ->
-                                    val parsed = OobeWorkerPairingParser.parse(barcode.rawValue.orEmpty())
-                                    if (parsed == null) {
-                                        workerStatus = resources.getString(R.string.oobe_status_qr_unrecognized)
-                                        workerBusy = false
-                                    } else {
-                                        workerUrl = parsed.url
-                                        if (parsed.token.isNotBlank()) workerToken = parsed.token
-                                        verifyWorker(parsed.url, parsed.token.ifBlank { workerToken })
-                                    }
-                                }
-                                .addOnCanceledListener {
-                                    workerStatus = resources.getString(R.string.oobe_status_qr_cancelled)
-                                    workerBusy = false
-                                }
-                                .addOnFailureListener {
-                                    workerStatus = resources.getString(R.string.oobe_status_qr_unavailable)
-                                    workerBusy = false
-                                }
                         },
                         onFindOnWifi = {
                             workerBusy = true
@@ -668,7 +622,6 @@ fun OobeRoute(
                         bytesDone = downloadBytes,
                         pausedByUser = downloadPausedByUser,
                         allowCellular = allowCellularOverride,
-                        cloudOffered = cloudOffered,
                         onStart = { startModelDownload(ExistingWorkPolicy.REPLACE) },
                         onPause = {
                             downloadPausedByUser = true
@@ -687,11 +640,6 @@ fun OobeRoute(
                             )
                             downloadPausedByUser = false
                             gateRefreshNonce++
-                        },
-                        onSwitchToCloud = {
-                            ModelDownloadWorker.cancel(context.applicationContext)
-                            selectedAiMode = OobeAiMode.HUSHCAST_CLOUD
-                            currentStep = OobeStep.AI_MODE
                         },
                         onDownloadLater = {
                             ModelDownloadWorker.cancel(context.applicationContext)

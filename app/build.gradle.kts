@@ -14,6 +14,7 @@ android {
     }
 
     ndkVersion = "27.2.12479018"
+    buildToolsVersion = "37.0.0"
 
     dependenciesInfo {
         // Disables dependency metadata when building APKs.
@@ -23,11 +24,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.hushpod"
+        applicationId = "io.github.copypastefail.yadayada"
         minSdk = 34
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.2.8"
+        versionCode = 1
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
@@ -45,17 +46,8 @@ android {
         val piSecret = localProps.getProperty("PODCAST_INDEX_API_SECRET", "").ifBlank {
             System.getenv("PODCAST_INDEX_API_SECRET") ?: ""
         }
-        val hushcastCloudUrl = localProps.getProperty("HUSHCAST_CLOUD_URL", "").ifBlank {
-            System.getenv("HUSHCAST_CLOUD_URL") ?: "https://api.hushpod.app"
-        }
         buildConfigField("String", "PODCAST_INDEX_API_KEY", "\"$piKey\"")
         buildConfigField("String", "PODCAST_INDEX_API_SECRET", "\"$piSecret\"")
-        buildConfigField("String", "HUSHCAST_CLOUD_URL", "\"$hushcastCloudUrl\"")
-        // HushCast Cloud stays hidden until its server is fixed (see the release review).
-        // Build with -PhushcastCloudEnabled=true to test it.
-        val hushcastCloudEnabled = (project.findProperty("hushcastCloudEnabled") as String?)
-            ?.toBooleanStrictOrNull() ?: false
-        buildConfigField("boolean", "HUSHCAST_CLOUD_ENABLED", hushcastCloudEnabled.toString())
         androidResources {
             localeFilters += listOf("en", "de", "es", "fr", "it", "tr")
             noCompress += listOf("ttf")
@@ -63,40 +55,11 @@ android {
     }
 
     flavorDimensions += "distribution"
-    val cloudEnabledForSourceSets = (project.findProperty("hushcastCloudEnabled") as String?)
-        ?.toBooleanStrictOrNull() ?: false
     productFlavors {
-        create("play") {
-            dimension = "distribution"
-            applicationId = "app.hushpod"
-            buildConfigField("boolean", "IS_PLAY_STORE", "true")
-            buildConfigField("boolean", "ALLOW_DONATIONS", "false")
-        }
         create("foss") {
             dimension = "distribution"
             buildConfigField("boolean", "IS_PLAY_STORE", "false")
-            buildConfigField("boolean", "ALLOW_DONATIONS", "true")
-        }
-    }
-    if (!cloudEnabledForSourceSets) {
-        sourceSets.getByName("play").manifest.srcFile("src/playNoBilling/AndroidManifest.xml")
-    }
-
-    signingConfigs {
-        getByName("debug") {
-            val ciKeystore = file("ci-debug.keystore")
-            if (ciKeystore.exists()) {
-                storeFile = ciKeystore
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-            }
-        }
-        create("release") {
-            storeFile = file("keystore.jks")
-            storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-            keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-            keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            buildConfigField("boolean", "ALLOW_DONATIONS", "false")
         }
     }
 
@@ -112,19 +75,10 @@ android {
                 "proguard-rules.pro"
             )
             buildConfigField("boolean", "DEV_TOOLS", "false")
-            signingConfig = signingConfigs["release"]
         }
         debug {
             applicationIdSuffix = ".debug"
             buildConfigField("boolean", "DEV_TOOLS", "true")
-        }
-        create("publish") {
-            initWith(getByName("release"))
-            matchingFallbacks += listOf("release")
-            applicationIdSuffix = ".debug"
-            signingConfig = signingConfigs.getByName("debug")
-            isDebuggable = false
-            buildConfigField("boolean", "DEV_TOOLS", "false")
         }
     }
     compileOptions {
@@ -253,12 +207,8 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     implementation("androidx.concurrent:concurrent-futures-ktx:1.1.0")
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 
     implementation(libs.kotlinx.serialization.json)
-    // Google Play Billing ships only in the Play build; the GitHub APK uses web checkout and
-    // must work without Play services.
-    "playImplementation"(libs.billing.ktx)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

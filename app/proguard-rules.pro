@@ -21,4 +21,3 @@
 # Keep Google Play Billing Library
 -keep class com.android.billingclient.** { *; }
 -dontwarn com.android.billingclient.**
--keep class app.hushpod.billing.** { *; }

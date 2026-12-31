@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "HushCast"
+rootProject.name = "YadaYada"
 include(":app")
 include(":core:automute-engine")

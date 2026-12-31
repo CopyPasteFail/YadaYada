@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -163,79 +162,6 @@ def test_embed_segments_length_sorting_preserves_exact_order(tmp_path: Path) -> 
     assert ratios[1] == pytest.approx(float(len(texts[1])), rel=1e-5)
     assert ratios[2] == pytest.approx(float(len(texts[2])), rel=1e-5)
     assert ratios[3] == pytest.approx(float(len(texts[3])), rel=1e-5)
-
-
-def test_modal_asr_model_label_parakeet(monkeypatch) -> None:
-    from tests.test_modal_app import _import_modal_app_with_stub
-
-    modal_app = _import_modal_app_with_stub()
-    monkeypatch.setenv("HUSHCAST_ASR_ENGINE", "parakeet")
-    monkeypatch.delenv("HUSHCAST_PARAKEET_MODEL", raising=False)
-    assert modal_app._asr_model_label() == "parakeet nemo-parakeet-tdt-0.6b-v3"
-
-
-def test_modal_staged_sha256_skips_gpu_download(tmp_path: Path, monkeypatch) -> None:
-    from tests.test_modal_app import _import_modal_app_with_stub
-    from hushpod_worker.models import DesktopAnalysisBundle, WordIndexBlobDto
-    from hushpod_worker.storage import WorkerCache
-
-    modal_app = _import_modal_app_with_stub()
-    cache = WorkerCache(tmp_path / "cache")
-    raw_audio = b"fake-mp3-bytes"
-    sha = hashlib.sha256(raw_audio).hexdigest()
-    tmp_audio = tmp_path / "staged.mp3"
-    tmp_audio.write_bytes(raw_audio)
-    cache.stage_audio(
-        sha256=sha,
-        audio_tmp_path=tmp_audio,
-        content_type="audio/mpeg",
-        audio_url="https://example.com/ep.mp3",
-        title="Staged Episode",
-        episode_id="ep-staged-1",
-    )
-
-    jobs: dict = {}
-    monkeypatch.setattr(modal_app, "job_dict", jobs)
-
-    # Ensure download_audio_streaming_sha256 would blow up if called!
-    import hushpod_worker.audio as audio_mod
-
-    async def _fail_download(*args, **kwargs):
-        raise AssertionError("GPU should not download when staged_sha256 is already on Volume")
-
-    monkeypatch.setattr(audio_mod, "download_audio_streaming_sha256", _fail_download)
-
-    class _FakeBackend:
-        def analyze_with_embeddings(self, *, audio_path, file_sha256, episode_id, **kwargs):
-            assert audio_path.exists()
-            assert file_sha256 == sha
-            return (
-                DesktopAnalysisBundle(
-                    fileSha256=file_sha256,
-                    episodeId=episode_id,
-                    durationSec=10.0,
-                    wordIndexBlob=WordIndexBlobDto(words=[], segments=[]),
-                    adSegments=[],
-                    whisperModel="parakeet",
-                    analysisDurationMs=50,
-                    workerAccelerator="cuda",
-                ),
-                None,
-            )
-
-    worker = modal_app.GpuWorker()
-    worker.cache = cache
-    worker.backend = _FakeBackend()
-    worker._gpu_health_base = {"gpuName": "NVIDIA L4"}
-
-    worker.run_job(
-        "job-staged-1",
-        {"episodeId": "ep-staged-1", "audioUrl": "https://example.com/ep.mp3", "title": "Staged Episode"},
-        staged_sha256=sha,
-        staged_content_type="audio/mpeg",
-    )
-    assert jobs["job-staged-1"]["state"] == "READY"
-    assert jobs["job-staged-1"]["fileSha256"] == sha
 
 
 def test_find_speech_gaps_detects_speech_and_ignores_silence() -> None:

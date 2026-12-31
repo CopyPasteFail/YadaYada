@@ -305,11 +305,8 @@ private fun SearchContent(
         androidx.compose.runtime.derivedStateOf { playerVm.queue.toHashSet() }
     }
     val desktopUrl = androidx.compose.runtime.remember(context) {
-        // Transcript search needs a self-hosted worker switched on; HushPod Cloud does not serve /v1/search yet.
         val active = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context)
-        val isCloud = app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context) ==
-            app.hushpod.automute.engine.WorkerMode.HUSHCAST_CLOUD
-        if (active && !isCloud) app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerUrl(context) else ""
+        if (active) app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerUrl(context) else ""
     }
     val desktopToken = androidx.compose.runtime.remember(context) {
         app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context)

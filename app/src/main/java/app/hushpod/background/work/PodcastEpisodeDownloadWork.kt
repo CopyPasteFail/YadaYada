@@ -113,12 +113,8 @@ class PodcastEpisodeDownloadWork(
                     downloadMethod
                 }
                 val workerActive = app.hushpod.automute.engine.HushCastPrefs.isWorkerActive(context)
-                val workerMode = app.hushpod.automute.engine.HushCastPrefs.getWorkerMode(context)
                 val workerUrl = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerUrl(context)
-                var workerToken = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context)
-                if (workerActive && workerMode == app.hushpod.automute.engine.WorkerMode.HUSHCAST_CLOUD && workerToken.isBlank()) {
-                    workerToken = app.hushpod.automute.desktop.DesktopWorkerClient.cloudTokenRefresher?.invoke().orEmpty()
-                }
+                val workerToken = app.hushpod.automute.engine.HushCastPrefs.getDesktopWorkerToken(context)
                 val shouldTryDesktop = when (effectiveDownloadMethod) {
                     app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP,
                     app.hushpod.automute.engine.DownloadAnalysisMethod.AUTO -> workerActive
@@ -163,9 +159,6 @@ class PodcastEpisodeDownloadWork(
                         return@withPermit outcome
                     }
                     if (quotaExceeded) {
-                        runCatching {
-                            app.hushpod.billing.HushCastBillingGraph.entitlementRepository(context).refreshEntitlement()
-                        }
                         if (effectiveDownloadMethod == app.hushpod.automute.engine.DownloadAnalysisMethod.DESKTOP) {
                             db.podcastEpisodeDownloads().setState(
                                 episodeId,
@@ -821,12 +814,12 @@ class PodcastEpisodeDownloadWork(
                     // V10: the worker's own reason on the row, shortened.
                     val jobFailure = t as? app.hushpod.automute.desktop.DesktopWorkerClient.DesktopWorkerJobException
                     val rowLabel = if (isQuota) {
-                        context.getString(app.hushpod.R.string.billing_cloud_hours_used_up)
+                        "Worker is busy"
                     } else if (jobFailure != null) {
                         app.hushpod.automute.desktop.DesktopWorkerStatusText.shortReason(jobFailure.reason)
                             ?: "Worker failed"
                     } else {
-                        "Desktop/Cloud failed"
+                        "Desktop failed"
                     }
                     runCatching {
                         autoMuteDb.dao().upsertStatus(

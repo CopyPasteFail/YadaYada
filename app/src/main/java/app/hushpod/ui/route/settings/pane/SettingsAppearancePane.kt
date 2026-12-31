@@ -139,11 +139,6 @@ import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.navigation.NavBarItems
 import app.hushpod.ui.route.settings.SettingsPaneKey
-import app.hushpod.billing.HushCastBillingGraph
-import app.hushpod.billing.HushCastCloudFeature
-import app.hushpod.billing.HushPodPlusBadge
-import app.hushpod.billing.HushPodPlusMark
-import app.hushpod.billing.PaywallSheet
 import app.hushpod.ui.theme.AppIconCatalog
 import app.hushpod.ui.theme.AppIconManager
 import app.hushpod.ui.theme.AppIconOption
@@ -205,15 +200,8 @@ fun SettingsAppearancePane(
     val context = LocalContext.current
     val resources = LocalResources.current
     var colorSheet by remember { mutableStateOf<ColorSheetMode?>(null) }
-    val cloudOffered = HushCastCloudFeature.enabled
-    val entitlementRepo = remember(context, cloudOffered) {
-        if (cloudOffered) HushCastBillingGraph.entitlementRepository(context) else null
-    }
-    val entitlementState = entitlementRepo?.entitlementState?.collectAsStateWithLifecycle()?.value
-    val hasProAccess = entitlementState?.hasActiveCloudAccess == true
     var selectedIconId by remember { mutableStateOf(AppIconManager.currentIcon(context).id) }
     var matchThemeToIcon by remember { mutableStateOf(true) }
-    var showPaywallSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -300,28 +288,18 @@ fun SettingsAppearancePane(
             settingsGroup(header = resources.getString(R.string.appearance_app_icon_section), key = "app_icon") {
                 row { pos ->
                     SettingsGroupSurface(position = pos) {
-                        val visibleIcons = if (cloudOffered) {
-                            AppIconCatalog.all
-                        } else {
-                            AppIconCatalog.all.filter { !it.isPro }
-                        }
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
                         ) {
-                            items(visibleIcons.size) { idx ->
-                                val icon = visibleIcons[idx]
-                                val locked = icon.isPro && !hasProAccess
+                            items(AppIconCatalog.all.size) { idx ->
+                                val icon = AppIconCatalog.all[idx]
                                 val selected = icon.id == selectedIconId
                                 AppIconPreviewCard(
                                     icon = icon,
                                     selected = selected,
-                                    locked = locked,
                                     onClick = {
-                                        if (locked) {
-                                            showPaywallSheet = true
-                                        } else {
-                                            selectedIconId = icon.id
+                                        selectedIconId = icon.id
                                             AppIconManager.applyIcon(context, icon)
                                             if (matchThemeToIcon) {
                                                 scope.launch {
@@ -330,7 +308,6 @@ fun SettingsAppearancePane(
                                                     appearance.setEnableDynamicColors(false)
                                                 }
                                             }
-                                        }
                                     }
                                 )
                             }
@@ -408,7 +385,7 @@ fun SettingsAppearancePane(
                         icon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
                         label = "Blur behind sheets",
                         description = if (blurAvailable) {
-                            "Blur the player behind the speed, sleep timer, HushPod and Up Next sheets"
+                            "Blur the player behind the speed, sleep timer, Yada Yada and Up Next sheets"
                         } else {
                             "Not available right now"
                         },
@@ -503,12 +480,6 @@ fun SettingsAppearancePane(
         )
     }
 
-    if (cloudOffered) {
-        PaywallSheet(
-            visible = showPaywallSheet,
-            onDismiss = { showPaywallSheet = false }
-        )
-    }
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -1608,7 +1579,6 @@ private fun rememberCrossWindowBlurEnabled(): Boolean {
 private fun AppIconPreviewCard(
     icon: AppIconOption,
     selected: Boolean,
-    locked: Boolean,
     onClick: () -> Unit
 ) {
     Surface(
@@ -1648,33 +1618,6 @@ private fun AppIconPreviewCard(
                             .size(16.dp)
                             .background(MaterialTheme.colorScheme.surface, CircleShape)
                     )
-                } else if (locked) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(2.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            HushPodPlusMark(
-                                size = 9.dp,
-                                cutoutColor = MaterialTheme.colorScheme.surface
-                            )
-                            Text(
-                                text = stringResource(R.string.billing_plus_badge),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 8.sp,
-                                lineHeight = 9.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
                 }
             }
             Text(
@@ -1721,7 +1664,7 @@ private fun AppIconCanvas(
         val cx = ox + 54f * s
         val cy = oy + 54f * s
 
-        // Concentric broadcast arcs: r=22 and r=31 (right arcs taller on HushPod+ Classic)
+        // Concentric broadcast arcs: r=22 and r=31 (right arcs taller on Yada Yada+ Classic)
         drawArc(
             color = Color(icon.waveInnerHex),
             startAngle = 144f,

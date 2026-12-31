@@ -41,15 +41,6 @@ object CloudForcePolicy {
     fun shouldShowStageReprocessOptions(
         workerMode: WorkerMode,
         isWorkerActive: Boolean
-    ): Boolean = !(isWorkerActive && workerMode == WorkerMode.HUSHCAST_CLOUD)
+    ): Boolean = true
 
-    fun shouldShowCloudHoursWarning(
-        workerMode: WorkerMode,
-        isWorkerActive: Boolean,
-        isExplicitReprocess: Boolean,
-        reprocessStage: String?
-    ): Boolean =
-        isWorkerActive &&
-            workerMode == WorkerMode.HUSHCAST_CLOUD &&
-            (isExplicitReprocess || reprocessStage != null)
 }

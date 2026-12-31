@@ -154,7 +154,7 @@ fun PodcastEpisodeListItem(
 
     val shape = episodeRowShape(index = index, count = count)
 
-    // D1: one spoken summary of the row's state, e.g. "Played, downloaded, HushPod ready".
+    // D1: one spoken summary of the row's state, e.g. "Played, downloaded, Yada Yada ready".
     val stateSummary = episodeRowStateDescription(
         isPlayed = isPlayed,
         hasProgress = hasProgress,
@@ -451,7 +451,7 @@ fun PodcastEpisodeListItem(
                             if (isProcessed) {
                                 Icon(
                                     imageVector = Icons.Rounded.Shield,
-                                    contentDescription = "HushPod ready",
+                                    contentDescription = "Yada Yada ready",
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -607,8 +607,8 @@ fun episodeRowStateDescription(
         isDownloaded -> parts += "downloaded"
     }
     when {
-        isAnalyzing -> parts += "HushPod processing"
-        isProcessed -> parts += "HushPod ready"
+        isAnalyzing -> parts += "Yada Yada processing"
+        isProcessed -> parts += "Yada Yada ready"
     }
     return parts.joinToString(", ")
 }

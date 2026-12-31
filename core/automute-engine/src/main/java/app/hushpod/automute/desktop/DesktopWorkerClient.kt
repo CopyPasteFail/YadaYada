@@ -582,6 +582,7 @@ object DesktopWorkerClient {
             conn.sslSocketFactory = sslCtx.socketFactory
             conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
         }
+        conn.instanceFollowRedirects = false
         conn.connectTimeout = timeoutMs.coerceAtMost(20_000)
         conn.readTimeout = timeoutMs
         if (token.isNotBlank()) {

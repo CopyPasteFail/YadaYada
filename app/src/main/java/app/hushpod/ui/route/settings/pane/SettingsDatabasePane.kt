@@ -95,58 +95,6 @@ fun SettingsDatabasePane(
 
                     }
                 }
-                row { pos ->
-                    val state = vm.exportDatabaseState.value
-
-                    val exportShareTitle =
-                        stringResource(R.string.route_settings_database_export_share_title)
-
-                    SettingsListItem(
-                        icon = {
-                            Icon(
-                                Icons.Rounded.Save,
-                                stringResource(R.string.route_settings_database_export)
-                            )
-                        },
-                        label = stringResource(R.string.route_settings_database_export),
-                        description = when(state) {
-                            is ExportDatabaseState.Writing -> "${state.fileName} ..."
-                            else -> stringResource(R.string.route_settings_database_export_description)
-                        },
-
-                        index = pos.index,
-                        count = pos.count,
-
-                        onClick = {
-                            vm.exportAndShareDatabase(
-                                context = context,
-                                title = exportShareTitle
-                            )
-                        }
-                    )
-                }
-                row { pos ->
-                    SettingsListItem(
-                        icon = {
-                            Icon(
-                                Icons.Rounded.Restore,
-                                stringResource(R.string.route_settings_database_restore)
-                            )
-                        },
-                        label = stringResource(R.string.route_settings_database_restore),
-                        description = stringResource(
-                            R.string.route_settings_database_restore_description,
-                            stringResource(R.string.app_name)
-                        ),
-
-                        index = pos.index,
-                        count = pos.count,
-
-                        onClick = {
-                            onRestore()
-                        }
-                    )
-                }
             }
 
 

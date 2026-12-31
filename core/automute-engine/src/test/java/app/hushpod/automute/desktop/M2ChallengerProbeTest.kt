@@ -363,18 +363,11 @@ class M2ChallengerProbeTest {
     }
 
     @Test
-    fun `HushCastPrefs Cloud mode isolates fingerprint and switches cleanly between OFF, CLOUD, and SELF_HOSTED`() {
+    fun `Worker pairing preserves fingerprint when toggling processing`() {
         val ctx = testContext()
         HushCastPrefs.setSelfHostedWorkerUrl(ctx, "http://192.168.1.10:8765/")
         HushCastPrefs.setSelfHostedWorkerToken(ctx, "byo-tok")
         HushCastPrefs.setDesktopWorkerFingerprint(ctx, "AA:BB:CC")
-
-        // Switch to HUSHCAST_CLOUD: fingerprint must be empty, URL defaults to DEFAULT_CLOUD_BASE_URL
-        HushCastPrefs.setWorkerMode(ctx, WorkerMode.HUSHCAST_CLOUD)
-        assertTrue(HushCastPrefs.isWorkerActive(ctx))
-        assertEquals(HushCastPrefs.DEFAULT_CLOUD_BASE_URL, HushCastPrefs.getDesktopWorkerUrl(ctx))
-        assertEquals("", HushCastPrefs.getDesktopWorkerFingerprint(ctx))
-        assertEquals("", HushCastPrefs.getDesktopWorkerToken(ctx))
 
         // Switch to SELF_HOSTED: BYO fields preserved
         HushCastPrefs.setWorkerMode(ctx, WorkerMode.SELF_HOSTED)

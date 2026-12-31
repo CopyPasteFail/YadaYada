@@ -110,36 +110,4 @@ class HushCastPrefsWorkerModeTest {
         assertEquals("http://192.168.1.50:8765", HushCastPrefs.getDesktopWorkerUrl(context))
     }
 
-    @Test
-    fun `HUSHCAST_CLOUD resolves cloud url and jwt without overwriting BYO fields`() {
-        HushCastPrefs.setSelfHostedWorkerUrl(context, "http://10.0.0.5:8765")
-        HushCastPrefs.setSelfHostedWorkerToken(context, "byo-secret")
-        HushCastPrefs.setCloudBaseUrl(context, "https://staging.hushcast.app/")
-        HushCastPrefs.setCloudJwt(context, "cloud-jwt-abc", 1_900_000_000L)
-        HushCastPrefs.setWorkerMode(context, WorkerMode.HUSHCAST_CLOUD)
-
-        assertTrue(HushCastPrefs.isWorkerActive(context))
-        assertEquals("https://staging.hushcast.app", HushCastPrefs.getDesktopWorkerUrl(context))
-        assertEquals("cloud-jwt-abc", HushCastPrefs.getDesktopWorkerToken(context))
-
-        HushCastPrefs.setWorkerMode(context, WorkerMode.SELF_HOSTED)
-        assertEquals("http://10.0.0.5:8765", HushCastPrefs.getDesktopWorkerUrl(context))
-        assertEquals("byo-secret", HushCastPrefs.getDesktopWorkerToken(context))
-    }
-
-    @Test
-    fun `getDeviceId persists stable uuid and clearCloudAuth clears jwt`() {
-        val id1 = HushCastPrefs.getDeviceId(context)
-        val id2 = HushCastPrefs.getDeviceId(context)
-        assertEquals(id1, id2)
-        assertNotEquals("", id1)
-
-        HushCastPrefs.setCloudJwt(context, "tok-1", 12345L)
-        HushCastPrefs.setCachedEntitlementJson(context, """{"planId":"plus"}""")
-        HushCastPrefs.clearCloudAuth(context)
-
-        assertEquals("", HushCastPrefs.getCloudJwt(context))
-        assertEquals(null, HushCastPrefs.getCachedEntitlementJson(context))
-        assertFalse(HushCastPrefs.isWorkerActive(context))
-    }
 }

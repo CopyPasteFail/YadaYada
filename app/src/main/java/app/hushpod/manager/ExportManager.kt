@@ -25,7 +25,7 @@ class ExportManager(
         val outlines = StationPortabilityManager.buildOpmlOutlinesWithStations(
             podcasts = podcasts,
             stations = stations,
-            excludePrivateFeeds = false
+            excludePrivateFeeds = true
         )
 
         val dateCreated = ZonedDateTime.now().format(
@@ -35,7 +35,7 @@ class ExportManager(
         val opmlFile = OpmlFile(
             version = "2.0",
             head = OpmlHead(
-                title = "HushPod Subscriptions & Stations",
+                title = "Yada Yada Subscriptions & Stations",
                 dateCreated = dateCreated
             ),
             body = OpmlBody(

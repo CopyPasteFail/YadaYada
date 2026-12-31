@@ -24,7 +24,6 @@ from . import __version__
 from .audio import download_audio_streaming_sha256
 from .models import (
     PIPELINE_VERSION,
-    DesktopAnalysisBundle,
     DesktopHealthResponse,
     DesktopJobRequest,
     DesktopJobResponse,

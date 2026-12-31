@@ -103,26 +103,6 @@ class SettingsViewModel(
         return Formatter.formatFileSize(context, sizeInBytes)
     }
 
-    fun exportAndShareDatabase(
-        context: Context,
-        title: String
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val file = DatabaseManager.getBackupFile(context)
-                exportDatabaseState.value = ExportDatabaseState.Writing(file.name)
-
-                DatabaseManager.writeBackupFile(context, file)
-                delay(500)
-                DatabaseManager.shareBackupFile(context, file, title)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                exportDatabaseState.value = ExportDatabaseState.Idle
-            }
-        }
-    }
-
     fun exportAndShareOpml(
         context: Context,
         title: String
