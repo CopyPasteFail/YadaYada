@@ -159,7 +159,7 @@ fun SettingsRoute(
                         val mStr = if (wordMuting) "Muting on" else "Muting off"
                         val sStr = when (adPolicy) {
                             app.hushpod.automute.dsp.AdPolicyMode.AUTO_SKIP -> "Skipping on"
-                            app.hushpod.automute.dsp.AdPolicyMode.MARK_ONLY -> "Marking only"
+                            app.hushpod.automute.dsp.AdPolicyMode.MARK_ONLY -> stringResource(R.string.ad_policy_manual)
                             app.hushpod.automute.dsp.AdPolicyMode.OFF -> "Skipping off"
                         }
                         "$mStr · $sStr · $whereLabel"

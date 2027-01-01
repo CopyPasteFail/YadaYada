@@ -89,6 +89,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -103,6 +104,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hushpod.R
 import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.BleepStyle
@@ -134,8 +136,10 @@ import app.hushpod.ui.component.settings.SettingsListItem
 import app.hushpod.ui.component.settings.SettingsSwitchListItem
 import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.hushcast.AdPolicyChoices
 import app.hushpod.ui.hushcast.HushCastLabels
 import app.hushpod.ui.route.settings.SettingsPaneKey
+import app.hushpod.ui.hushcast.adPolicyLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -462,7 +466,7 @@ fun SettingsHushCastPane(
                     val mutingStr = if (wordMutingEnabled) "Muting on" else "Muting off"
                     val skipStr = when (selectedAdPolicy) {
                         AdPolicyMode.AUTO_SKIP -> "Skipping on"
-                        AdPolicyMode.MARK_ONLY -> "Marking only"
+                        AdPolicyMode.MARK_ONLY -> stringResource(R.string.ad_policy_manual)
                         AdPolicyMode.OFF -> "Skipping off"
                     }
                     "$mutingStr · $skipStr · $whereLabel"
@@ -549,11 +553,7 @@ fun SettingsHushCastPane(
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Shield, null) },
                                 label = "Sponsor skipping",
-                                description = when (selectedAdPolicy) {
-                                    AdPolicyMode.AUTO_SKIP -> "Auto-skip"
-                                    AdPolicyMode.MARK_ONLY -> "Mark only"
-                                    AdPolicyMode.OFF -> "Off"
-                                },
+                                description = stringResource(adPolicyLabel(selectedAdPolicy)),
                                 index = pos.index,
                                 count = pos.count,
                                 onClick = { onNavigate(SettingsHushCastKey(HushCastSettingsSection.SPONSORS)) }
@@ -562,12 +562,13 @@ fun SettingsHushCastPane(
                         row { pos ->
                             val hubFilters by remember(context) { HushCastPrefs.filterSettingsFlow(context) }
                                 .collectAsStateWithLifecycle(initialValue = HushCastPrefs.getFilterSettings(context))
+                            val sexualTerms = stringResource(R.string.oobe_filter_explicit)
                             SettingsListItem(
                                 icon = { Icon(Icons.AutoMirrored.Rounded.FormatListBulleted, null) },
                                 label = "Word list",
                                 description = buildList {
                                     add("Profanity: " + FilterLabels.level(hubFilters.profanity))
-                                    if (hubFilters.explicit) add("Explicit")
+                                    if (hubFilters.explicit) add(sexualTerms)
                                     if (hubFilters.religious) add("Religious")
                                     if (rules.isNotEmpty()) add("${rules.size} of your words")
                                 }.joinToString(" · "),
@@ -714,31 +715,11 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsGroupSurface(position = pos) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    val policies = listOf(
-                                        AdPolicyMode.AUTO_SKIP to "Auto-skip",
-                                        AdPolicyMode.MARK_ONLY to "Mark only",
-                                        AdPolicyMode.OFF to "Off"
-                                    )
-                                    app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
-                                        options = policies,
-                                        selected = policies.firstOrNull { it.first == selectedAdPolicy } ?: policies.first(),
-                                        onSelect = { (policy, _) ->
-                                            HushCastEngineBridge.defaultAdPolicy = policy
-                                            HushCastEngineBridge.adSkipObserver.policyMode = policy
-                                            scope.launch { settingsRepository.hushCast.setAdPolicyMode(policy) }
-                                        }
-                                    ) { (_, label) ->
-                                        Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    AdPolicyChoices(selectedAdPolicy) { policy ->
+                                        HushCastEngineBridge.defaultAdPolicy = policy
+                                        HushCastEngineBridge.adSkipObserver.policyMode = policy
+                                        scope.launch { settingsRepository.hushCast.setAdPolicyMode(policy) }
                                     }
-                                    Text(
-                                        text = when (selectedAdPolicy) {
-                                            AdPolicyMode.AUTO_SKIP -> "Detected sponsor reads are skipped automatically"
-                                            AdPolicyMode.MARK_ONLY -> "Sponsor sections are marked, and you choose what to skip"
-                                            AdPolicyMode.OFF -> "Episodes play without sponsor detection"
-                                        },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
                                 }
                             }
                         }
@@ -994,8 +975,8 @@ fun SettingsHushCastPane(
                                 checked = filters.explicit,
                                 onCheckedChange = { updateFilters(filters.copy(explicit = it)) },
                                 icon = { Icon(Icons.Rounded.Explicit, contentDescription = null) },
-                                label = "Explicit content",
-                                description = "Sexual terms",
+                                label = stringResource(R.string.oobe_filter_explicit),
+                                description = stringResource(R.string.oobe_filter_explicit_body),
                                 index = pos.index,
                                 count = pos.count
                             )

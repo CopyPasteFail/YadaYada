@@ -84,6 +84,7 @@ import app.hushpod.ui.component.settings.formatSettingsPlaybackSpeed
 import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.hushcast.adPolicyLabel
 import app.hushpod.ui.vm.PodcastSettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -415,10 +416,10 @@ fun PodcastSettingsView(
                     ) {
                         ChoiceChips(
                             options = listOf<Pair<AdPolicyMode?, String>>(
-                                null to "Default (${adPolicyLabel(globalPolicy)})",
-                                AdPolicyMode.AUTO_SKIP to adPolicyLabel(AdPolicyMode.AUTO_SKIP),
-                                AdPolicyMode.MARK_ONLY to adPolicyLabel(AdPolicyMode.MARK_ONLY),
-                                AdPolicyMode.OFF to adPolicyLabel(AdPolicyMode.OFF)
+                                null to "Default (${stringResource(adPolicyLabel(globalPolicy))})",
+                                AdPolicyMode.AUTO_SKIP to stringResource(adPolicyLabel(AdPolicyMode.AUTO_SKIP)),
+                                AdPolicyMode.MARK_ONLY to stringResource(adPolicyLabel(AdPolicyMode.MARK_ONLY)),
+                                AdPolicyMode.OFF to stringResource(adPolicyLabel(AdPolicyMode.OFF))
                             ),
                             isSelected = { overridePolicy == it },
                             onSelect = { mode ->
@@ -508,13 +509,6 @@ fun PodcastSettingsView(
             }
         }
     }
-}
-
-/** Same names as the Yada Yada settings' sponsor-skipping choices. */
-private fun adPolicyLabel(mode: AdPolicyMode): String = when (mode) {
-    AdPolicyMode.AUTO_SKIP -> "Auto-skip"
-    AdPolicyMode.MARK_ONLY -> "Mark only"
-    AdPolicyMode.OFF -> "Off"
 }
 
 /**

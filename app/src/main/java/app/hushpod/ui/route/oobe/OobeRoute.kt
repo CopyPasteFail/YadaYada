@@ -58,11 +58,13 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import app.hushpod.automute.desktop.DesktopWorkerClient
 import app.hushpod.automute.desktop.DesktopWorkerDiscovery
+import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.engine.DeviceCapability
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.ModelManager
 import app.hushpod.automute.engine.WhisperModelTier
+import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.worker.ModelDownloadWorker
@@ -169,16 +171,17 @@ fun OobeRoute(
         )
     }
 
-    // Filters: start from what the user has now (a new install: everything off).
+    // Replaying setup should preserve existing settings.
     var filterConfig by rememberSaveable(stateSaver = OobeFilterConfigSaver) {
         mutableStateOf<OobeFilterConfig?>(null)
     }
     var savedFilterConfig by rememberSaveable(stateSaver = OobeFilterConfigSaver) {
         mutableStateOf<OobeFilterConfig?>(null)
     }
+    var hasOwnWords by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (savedFilterConfig == null) {
-            val current = OobeFilterPresets.fromCurrent(
+            val current = OobeFilterConfig(
                 filters = HushCastPrefs.getFilterSettings(context),
                 muteStyle = settingsRepository.hushCast.muteActionMode.first(),
                 adPolicy = settingsRepository.hushCast.adPolicyMode.first()
@@ -186,6 +189,7 @@ fun OobeRoute(
             savedFilterConfig = current
             if (filterConfig == null) filterConfig = current
         }
+        hasOwnWords = AutoMuteDatabase.getInstance(context).dao().getEnabledRules().isNotEmpty()
     }
 
     // Starter shows & permissions
@@ -230,15 +234,10 @@ fun OobeRoute(
         val saved = savedFilterConfig ?: return
         if (edited == saved) return
 
-        val filtersChanged = edited.profanity != saved.profanity ||
-            edited.explicit != saved.explicit ||
-            edited.religious != saved.religious
+        val filtersChanged = edited.filters != saved.filters
         if (filtersChanged) {
-            HushCastPrefs.setFilterSettings(context, OobeFilterPresets.toFilterSettings(edited))
-            val hasOwnWords = withContext(Dispatchers.IO) {
-                AutoMuteDatabase.getInstance(context).dao().getAllRules().any { it.enabled }
-            }
-            val mutingOn = OobeFilterPresets.wordMutingEnabled(edited, hasOwnWords)
+            HushCastPrefs.setFilterSettings(context, edited.filters)
+            val mutingOn = edited.wordMutingEnabled(hasOwnWords)
             settingsRepository.hushCast.setWordMutingEnabled(mutingOn)
             HushCastEngineBridge.wordMutingEnabled = mutingOn
         }
@@ -246,13 +245,9 @@ fun OobeRoute(
             settingsRepository.hushCast.setMuteActionMode(edited.muteStyle)
             HushCastEngineBridge.defaultActionMode = edited.muteStyle
         }
-        if (edited.sponsorSkipEnabled != saved.sponsorSkipEnabled) {
-            val policy = OobeFilterPresets.adPolicyFor(
-                sponsorSkipEnabled = edited.sponsorSkipEnabled,
-                current = settingsRepository.hushCast.adPolicyMode.first()
-            )
-            settingsRepository.hushCast.setAdPolicyMode(policy)
-            HushCastEngineBridge.defaultAdPolicy = policy
+        if (edited.adPolicy != saved.adPolicy) {
+            settingsRepository.hushCast.setAdPolicyMode(edited.adPolicy)
+            HushCastEngineBridge.defaultAdPolicy = edited.adPolicy
         }
         if (filtersChanged) {
             // Re-match stored transcripts with the new filters, as Settings does.
@@ -660,10 +655,8 @@ fun OobeRoute(
                     )
 
                     OobeStep.CONTENT_FILTERS -> OobeContentFilterStep(
-                        config = filterConfig ?: OobeFilterConfig(
-                            profanity = ProfanityLevel.OFF,
-                            muteStyle = MuteActionMode.HARD_SILENCE
-                        ),
+                        config = filterConfig ?: OobeFilterConfig(),
+                        hasOwnWords = hasOwnWords,
                         onConfigChange = { filterConfig = it }
                     )
 
@@ -734,10 +727,10 @@ private val OobeFilterConfigSaver: Saver<OobeFilterConfig?, Any> = listSaver(
             emptyList()
         } else {
             listOf(
-                cfg.profanity.name,
-                cfg.explicit.toString(),
-                cfg.religious.toString(),
-                cfg.sponsorSkipEnabled.toString(),
+                cfg.filters.profanity.name,
+                cfg.filters.explicit.toString(),
+                cfg.filters.religious.toString(),
+                cfg.adPolicy.name,
                 cfg.muteStyle.name
             )
         }
@@ -747,15 +740,18 @@ private val OobeFilterConfigSaver: Saver<OobeFilterConfig?, Any> = listSaver(
             null
         } else {
             val profanity = runCatching { ProfanityLevel.valueOf(saved[0]) }.getOrNull()
+            val adPolicy = AdPolicyMode.entries.find { it.name == saved[3] }
             val muteStyle = runCatching { MuteActionMode.valueOf(saved[4]) }.getOrNull()
-            if (profanity == null || muteStyle == null) {
+            if (profanity == null || adPolicy == null || muteStyle == null) {
                 null
             } else {
                 OobeFilterConfig(
-                    profanity = profanity,
-                    explicit = saved[1].toBooleanStrictOrNull() ?: false,
-                    religious = saved[2].toBooleanStrictOrNull() ?: false,
-                    sponsorSkipEnabled = saved[3].toBooleanStrictOrNull() ?: true,
+                    filters = FilterSettings(
+                        profanity = profanity,
+                        explicit = saved[1].toBooleanStrictOrNull() ?: false,
+                        religious = saved[2].toBooleanStrictOrNull() ?: false
+                    ),
+                    adPolicy = adPolicy,
                     muteStyle = muteStyle
                 )
             }

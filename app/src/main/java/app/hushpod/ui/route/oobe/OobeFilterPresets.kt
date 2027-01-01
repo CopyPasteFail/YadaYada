@@ -7,22 +7,26 @@ import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.R
 
-/**
- * Non-technical quick presets for the wizard's filter step.
- */
-enum class OobeFilterPreset(@param:StringRes val labelRes: Int) {
-    FAMILY_FRIENDLY(R.string.oobe_preset_family),
-    BALANCED(R.string.oobe_preset_balanced),
-    SPONSORS_ONLY(R.string.oobe_preset_ads_only)
+enum class OobeFilterPreset(@param:StringRes val labelRes: Int, val filters: FilterSettings) {
+    OFF(R.string.oobe_level_off, FilterSettings()),
+    BALANCED(R.string.oobe_preset_balanced, FilterSettings(profanity = ProfanityLevel.STANDARD)),
+    FAMILY_FRIENDLY(
+        R.string.oobe_preset_family,
+        FilterSettings(profanity = ProfanityLevel.STRICT, explicit = true, religious = true)
+    )
 }
 
 data class OobeFilterConfig(
-    val profanity: ProfanityLevel = ProfanityLevel.STANDARD,
-    val explicit: Boolean = false,
-    val religious: Boolean = false,
-    val sponsorSkipEnabled: Boolean = true,
+    val filters: FilterSettings = FilterSettings(),
+    val adPolicy: AdPolicyMode = AdPolicyMode.AUTO_SKIP,
     val muteStyle: MuteActionMode = MuteActionMode.HARD_SILENCE
-)
+) {
+    val preset: OobeFilterPreset?
+        get() = OobeFilterPreset.entries.firstOrNull { it.filters == filters }
+
+    // Turning off built-in filters leaves the user's own word list in effect.
+    fun wordMutingEnabled(hasOwnWords: Boolean) = hasOwnWords || preset != OobeFilterPreset.OFF
+}
 
 data class OobeMuteStyleOption(
     val mode: MuteActionMode,
@@ -50,84 +54,4 @@ object OobeFilterPresets {
     fun muteStyleOptionsFor(current: MuteActionMode): List<OobeMuteStyleOption> =
         if (muteStyleOptions.any { it.mode == current }) muteStyleOptions
         else muteStyleOptions + customSoundOption.copy(mode = current)
-
-    fun configFor(
-        preset: OobeFilterPreset,
-        currentMuteStyle: MuteActionMode = MuteActionMode.HARD_SILENCE
-    ): OobeFilterConfig = when (preset) {
-        OobeFilterPreset.FAMILY_FRIENDLY -> OobeFilterConfig(
-            profanity = ProfanityLevel.STRICT,
-            explicit = true,
-            religious = true,
-            sponsorSkipEnabled = true,
-            muteStyle = currentMuteStyle
-        )
-        OobeFilterPreset.BALANCED -> OobeFilterConfig(
-            profanity = ProfanityLevel.STANDARD,
-            explicit = false,
-            religious = false,
-            sponsorSkipEnabled = true,
-            muteStyle = currentMuteStyle
-        )
-        OobeFilterPreset.SPONSORS_ONLY -> OobeFilterConfig(
-            profanity = ProfanityLevel.OFF,
-            explicit = false,
-            religious = false,
-            sponsorSkipEnabled = true,
-            muteStyle = currentMuteStyle
-        )
-    }
-
-    /**
-     * The wizard's starting point: what the user has now.  A new install shows its defaults
-     * (every word filter off); an existing user replaying the wizard sees their own settings,
-     * so walking through it changes nothing they don't touch.
-     */
-    fun fromCurrent(
-        filters: FilterSettings,
-        muteStyle: MuteActionMode,
-        adPolicy: AdPolicyMode
-    ): OobeFilterConfig = OobeFilterConfig(
-        profanity = filters.profanity,
-        explicit = filters.explicit,
-        religious = filters.religious,
-        sponsorSkipEnabled = adPolicy != AdPolicyMode.OFF,
-        muteStyle = muteStyle
-    )
-
-    fun matchingPreset(config: OobeFilterConfig): OobeFilterPreset? =
-        OobeFilterPreset.entries.firstOrNull { preset ->
-            val expected = configFor(preset, config.muteStyle)
-            expected.profanity == config.profanity &&
-                expected.explicit == config.explicit &&
-                expected.religious == config.religious &&
-                expected.sponsorSkipEnabled == config.sponsorSkipEnabled
-        }
-
-    fun toFilterSettings(config: OobeFilterConfig): FilterSettings = FilterSettings(
-        profanity = config.profanity,
-        explicit = config.explicit,
-        religious = config.religious
-    )
-
-    fun toAdPolicyMode(sponsorSkipEnabled: Boolean): AdPolicyMode =
-        if (sponsorSkipEnabled) AdPolicyMode.AUTO_SKIP else AdPolicyMode.OFF
-
-    /**
-     * Ad policy to save when the switch was changed.  Turning skipping back on from Off means
-     * skip; "mark only" (a Settings choice the wizard doesn't show) is kept while the switch
-     * stays on.
-     */
-    fun adPolicyFor(sponsorSkipEnabled: Boolean, current: AdPolicyMode): AdPolicyMode = when {
-        !sponsorSkipEnabled -> AdPolicyMode.OFF
-        current == AdPolicyMode.OFF -> AdPolicyMode.AUTO_SKIP
-        else -> current
-    }
-
-    /**
-     * Word muting stays on while any built-in filter is on or the user has words of their own:
-     * turning every built-in filter off must not silence the user's own list.
-     */
-    fun wordMutingEnabled(config: OobeFilterConfig, hasOwnWords: Boolean): Boolean =
-        config.profanity != ProfanityLevel.OFF || config.explicit || config.religious || hasOwnWords
 }

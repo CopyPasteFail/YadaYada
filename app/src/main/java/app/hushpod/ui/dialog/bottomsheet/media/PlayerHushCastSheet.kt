@@ -52,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
@@ -77,6 +78,7 @@ import app.hushpod.api.chapters.ResolvedChapter
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.component.media.EpisodeReadinessBadge
+import app.hushpod.ui.hushcast.adPolicyLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -587,12 +589,7 @@ fun PlayerHushCastSheet(
                 }
 
                 var epAdMenuOpen by remember { mutableStateOf(false) }
-                val epAdLabel = when (episodeOverride?.adPolicy) {
-                    AdPolicyMode.AUTO_SKIP -> "Auto-skip"
-                    AdPolicyMode.MARK_ONLY -> "Mark only"
-                    AdPolicyMode.OFF -> "Off"
-                    null -> "Use default"
-                }
+                val epAdLabel = episodeOverride?.adPolicy?.let { stringResource(adPolicyLabel(it)) } ?: "Use default"
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -617,9 +614,9 @@ fun PlayerHushCastSheet(
                         ) {
                             listOf(
                                 null to "Use station / podcast default",
-                                AdPolicyMode.AUTO_SKIP to "Auto-skip",
-                                AdPolicyMode.MARK_ONLY to "Mark only",
-                                AdPolicyMode.OFF to "Off"
+                                AdPolicyMode.AUTO_SKIP to stringResource(adPolicyLabel(AdPolicyMode.AUTO_SKIP)),
+                                AdPolicyMode.MARK_ONLY to stringResource(adPolicyLabel(AdPolicyMode.MARK_ONLY)),
+                                AdPolicyMode.OFF to stringResource(adPolicyLabel(AdPolicyMode.OFF))
                             ).forEach { (mode, label) ->
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Text(label) },
@@ -853,9 +850,10 @@ fun PlayerHushCastSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Sponsor skipping", style = MaterialTheme.typography.titleMedium)
+                    Text("Auto-skip ads", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = (if (hasAdPolicyOverride) "Set for this podcast" else "Default (${if (globalAdPolicy == AdPolicyMode.AUTO_SKIP) "on" else "off"})") +
+                        text = (if (hasAdPolicyOverride) "This podcast" else "Default") +
+                            " (${stringResource(adPolicyLabel(adPolicy))})" +
                             " · ${adSegments.size} ${if (adSegments.size == 1) "ad" else "ads"} detected",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
