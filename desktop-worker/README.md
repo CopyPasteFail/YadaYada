@@ -41,7 +41,7 @@ uv run --no-sync hushpod-worker --clear-cache
 
 ## Windows wheel compatibility
 
-The Windows x64 lock uses the official CPU wheel for llama-cpp-python 0.3.36. Version 0.3.38 imported successfully but its native backend failed during initialization on the GitHub Windows runner with error 0xc000001d. Retry a newer wheel when it passes both backend initialization and the speech test. Other platforms keep their own locked packages.
+The Windows x64 worker uses the official CPU wheel pinned in [pyproject.toml](pyproject.toml). Version 0.3.38 imported successfully but its native backend failed during initialization on the GitHub Windows runner with error 0xc000001d. The [weekly check](../.github/workflows/windows-wheel.yml) skips that build and tests newer stable CPU wheels before proposing an update. Other platforms keep their own locked packages.
 
 ## Upgrade or test
 

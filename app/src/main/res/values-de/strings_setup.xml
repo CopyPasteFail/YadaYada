@@ -90,7 +90,7 @@
     <string name="oobe_filter_religious">Religiöse Ausrufe</string>
     <string name="oobe_filter_religious_body">Ausrufe wie „oh my God“ stummschalten, nie „God“ allein</string>
     <string name="oobe_filter_ads">Sponsoren und Werbung überspringen</string>
-    <string name="oobe_filter_ads_body">Vom Host gelesene Werbung automatisch überspringen</string>
+    <string name="oobe_filter_ads_body">Erkannte Werbung bei der Wiedergabe überspringen. Die Datei bleibt unverändert.</string>
     <string name="oobe_mute_style_title">Wenn ein Wort stummgeschaltet wird</string>
     <string name="oobe_mute_silence">Stille</string>
     <string name="oobe_mute_silence_body">Das Wort sauber stummschalten</string>

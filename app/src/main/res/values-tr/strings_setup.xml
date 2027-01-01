@@ -90,7 +90,7 @@
     <string name="oobe_filter_religious">Dini ünlemler</string>
     <string name="oobe_filter_religious_body">“oh my God” gibi ifadeleri sustur, tek başına “God” kelimesini asla</string>
     <string name="oobe_filter_ads">Sponsorları ve reklamları atla</string>
-    <string name="oobe_filter_ads_body">Sunucunun okuduğu reklamları otomatik atla</string>
+    <string name="oobe_filter_ads_body">Algılanan reklamları oynatma sırasında atla. Dosya değişmez.</string>
     <string name="oobe_mute_style_title">Bir kelime susturulduğunda</string>
     <string name="oobe_mute_silence">Sessizlik</string>
     <string name="oobe_mute_silence_body">Kelimeyi temiz bir şekilde sustur</string>

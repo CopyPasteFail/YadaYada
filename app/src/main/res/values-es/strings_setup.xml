@@ -90,7 +90,7 @@
     <string name="oobe_filter_religious">Exclamaciones religiosas</string>
     <string name="oobe_filter_religious_body">Silenciar frases como «oh my God», nunca «God» solo</string>
     <string name="oobe_filter_ads">Saltar patrocinios y anuncios</string>
-    <string name="oobe_filter_ads_body">Pasar automáticamente los anuncios leídos por el presentador</string>
+    <string name="oobe_filter_ads_body">Salta los anuncios detectados durante la reproducción sin modificar el archivo.</string>
     <string name="oobe_mute_style_title">Cuando se silencia una palabra</string>
     <string name="oobe_mute_silence">Silencio</string>
     <string name="oobe_mute_silence_body">Silenciar la palabra limpiamente</string>

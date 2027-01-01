@@ -90,7 +90,7 @@
     <string name="oobe_filter_religious">Religious exclamations</string>
     <string name="oobe_filter_religious_body">Mute phrases like “oh my God”, never “God” alone</string>
     <string name="oobe_filter_ads">Skip sponsors and ads</string>
-    <string name="oobe_filter_ads_body">Jump over host-read ads automatically</string>
+    <string name="oobe_filter_ads_body">Jump past detected ads during playback. The file stays unchanged.</string>
     <string name="oobe_mute_style_title">When a word is muted</string>
     <string name="oobe_mute_silence">Silence</string>
     <string name="oobe_mute_silence_body">Mute the word cleanly</string>
