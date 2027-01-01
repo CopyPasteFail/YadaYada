@@ -413,8 +413,8 @@ fun PodcastSettingsView(
                     SettingsControlRow(
                         position = pos,
                         icon = Icons.Rounded.FastForward,
-                        label = "Sponsor skipping",
-                        description = "Choose how Yada Yada handles sponsor segments in this podcast"
+                        label = stringResource(R.string.ads_and_promos),
+                        description = "Choose how Yada Yada handles ads and promos in this podcast"
                     ) {
                         ChoiceChips(
                             options = listOf<Pair<AdPolicyMode?, String>>(

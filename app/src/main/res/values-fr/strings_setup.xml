@@ -71,10 +71,10 @@
     <string name="oobe_models_start">Télécharger maintenant</string>
     <string name="oobe_models_later">Télécharger plus tard dans les paramètres</string>
     <string name="oobe_filters_title">Choisissez quoi filtrer</string>
-    <string name="oobe_filter_ads">Publicités et sponsors</string>
+    <string name="oobe_filter_ads">Gestion des publicités</string>
     <string name="ad_policy_auto">Saut automatique</string>
     <string name="ad_policy_manual">Saut manuel</string>
-    <string name="oobe_filter_ads_body">Passer les publicités détectées à la lecture sans modifier le fichier.</string>
+    <string name="oobe_filter_ads_body">Passer les publicités, promos de podcasts et offres d’abonnement selon vos réglages. Le fichier reste intact.</string>
     <string name="ad_policy_manual_body">Passez une publicité détectée en un seul geste.</string>
     <string name="ad_policy_off_body">Lire les publicités en entier.</string>
     <string name="oobe_word_filtering">Filtrage des mots</string>

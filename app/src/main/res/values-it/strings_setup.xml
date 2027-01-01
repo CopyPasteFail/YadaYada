@@ -71,10 +71,10 @@
     <string name="oobe_models_start">Scarica ora</string>
     <string name="oobe_models_later">Scarica più tardi dalle Impostazioni</string>
     <string name="oobe_filters_title">Scegli cosa filtrare</string>
-    <string name="oobe_filter_ads">Pubblicità e sponsor</string>
+    <string name="oobe_filter_ads">Gestione pubblicità</string>
     <string name="ad_policy_auto">Salto automatico</string>
     <string name="ad_policy_manual">Salto manuale</string>
-    <string name="oobe_filter_ads_body">Salta gli annunci rilevati durante la riproduzione senza modificare il file.</string>
+    <string name="oobe_filter_ads_body">Salta pubblicità, promo di podcast e offerte di abbonamento in base alle impostazioni. Il file resta invariato.</string>
     <string name="ad_policy_manual_body">Salta alla fine di un annuncio rilevato con un tocco.</string>
     <string name="ad_policy_off_body">Riproduci gli annunci per intero.</string>
     <string name="oobe_word_filtering">Filtro parole</string>

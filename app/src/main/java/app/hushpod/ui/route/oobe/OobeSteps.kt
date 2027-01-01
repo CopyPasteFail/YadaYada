@@ -687,7 +687,7 @@ internal fun OobeContentFilterStep(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = stringResource(R.string.oobe_filter_ads),
+                text = stringResource(R.string.ads_and_promos),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.oobeHeading()
             )

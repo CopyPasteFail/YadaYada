@@ -35,7 +35,7 @@
     <string name="lineup_item_queued_for_worker">Yada Yada çalışanınız için sırada</string>
     <string name="lineup_item_process">Yada Yada ile işle</string>
     <string name="lineup_item_remove">Çıkar</string>
-    <string name="profile_ads_only">Yalnızca reklamlar</string>
+    <string name="ads_and_promos">Reklamlar ve tanıtımlar</string>
     <string name="profile_custom">Özel</string>
     <string name="profile_original">Orijinal ses</string>
     <string name="settings_car_skip_button_header">Oynatma kontrolleri</string>

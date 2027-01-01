@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.hushpod.automute.dsp.AdSkipDefaults
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -1062,7 +1063,7 @@ class SettingsRepository(val context: Context) {
         val adAutoSkipScope: Flow<app.hushpod.automute.dsp.AdAutoSkipScope> = dataStore.data.map { preferences ->
             val raw = preferences[SettingsKeys.HUSHCAST_AD_AUTO_SKIP_SCOPE]
             runCatching { raw?.let { app.hushpod.automute.dsp.AdAutoSkipScope.valueOf(it) } }.getOrNull()
-                ?: app.hushpod.automute.dsp.AdAutoSkipScope.HIGH_CONFIDENCE_ONLY
+                ?: AdSkipDefaults.scope
         }
 
         suspend fun setAdAutoSkipScope(scope: app.hushpod.automute.dsp.AdAutoSkipScope) = dataStore.edit { preferences ->
@@ -1072,7 +1073,7 @@ class SettingsRepository(val context: Context) {
         private val HUSHCAST_AUTO_SKIP_CLASSES_KEY = androidx.datastore.preferences.core.stringSetPreferencesKey("hushcast_auto_skip_classes")
 
         val adAutoSkipClasses: Flow<Set<String>> = dataStore.data.map { preferences ->
-            preferences[HUSHCAST_AUTO_SKIP_CLASSES_KEY] ?: setOf("sponsor_ad")
+            preferences[HUSHCAST_AUTO_SKIP_CLASSES_KEY] ?: AdSkipDefaults.categories
         }
 
         suspend fun setAdAutoSkipClasses(classes: Set<String>) = dataStore.edit { preferences ->

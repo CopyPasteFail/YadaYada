@@ -13,9 +13,8 @@ data class AdSkipEvent(
 )
 
 /**
- * Playback boundary observer for Feature B (On-Device Sponsor / Ad Blocker).
- * Auto-skips high-confidence sponsor_ad spans (p >= 0.80) when AdPolicyMode == AUTO_SKIP
- * and emits an AdSkipEvent for the 6-second One-Tap Undo snackbar.
+ * Applies the current category and confidence settings to detected breaks at playback time.
+ * An automatic skip emits an AdSkipEvent for the Undo action.
  *
  * Tracks auto-skipped and user-bypassed ads separately (P6) so seeking back
  * into an auto-skipped ad still skips it unless the user explicitly chose Undo.
@@ -26,10 +25,10 @@ class AdSkipPlaybackObserver {
     var policyMode: AdPolicyMode = AdPolicyMode.AUTO_SKIP
 
     @Volatile
-    var autoSkipScope: AdAutoSkipScope = AdAutoSkipScope.HIGH_CONFIDENCE_ONLY
+    var autoSkipScope: AdAutoSkipScope = AdSkipDefaults.scope
 
     @Volatile
-    var autoSkipClasses: Set<String> = setOf("sponsor_ad")
+    var autoSkipClasses: Set<String> = AdSkipDefaults.categories
 
     @Volatile
     private var adWindows: List<AdWindow> = emptyList()
@@ -69,7 +68,7 @@ class AdSkipPlaybackObserver {
         policyMode == AdPolicyMode.AUTO_SKIP && shouldAutoSkip(ad) && ad.startMs !in userBypassedStartMs
 
     /**
-     * Checks whether [pos] is inside an active sponsor ad matching [autoSkipScope] and triggers an auto-skip.
+     * Checks whether [pos] is inside an eligible break matching [autoSkipScope] and triggers an auto-skip.
      * Used both by PlayerMessage callbacks (P5) and on position discontinuities.
      */
     fun checkPosition(player: Player, leadToleranceMs: Long = 0L): Boolean {

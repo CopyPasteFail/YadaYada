@@ -25,6 +25,11 @@ enum class AdAutoSkipScope {
     ALL_DETECTED
 }
 
+object AdSkipDefaults {
+    val scope = AdAutoSkipScope.MODERATE_AND_HIGH
+    val categories = setOf("sponsor_ad", "house_promo", "membership_pitch")
+}
+
 enum class ReadinessBadge {
     NOT_PROCESSED,
     ANALYZING,

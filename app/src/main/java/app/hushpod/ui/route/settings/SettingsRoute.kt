@@ -152,7 +152,7 @@ fun SettingsRoute(
                         else -> null
                     }
                     val statusDesc = if (whereLabel == null) {
-                        "Set up muting, sponsor skipping & processing"
+                        "Set up muting, ad skipping & processing"
                     } else {
                         val mStr = if (wordMuting) "Muting on" else "Muting off"
                         val sStr = when (adPolicy) {

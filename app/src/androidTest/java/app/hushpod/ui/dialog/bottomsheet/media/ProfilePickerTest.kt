@@ -29,13 +29,13 @@ import org.junit.Test
 class ProfilePickerTest {
     @get:Rule val compose = createComposeRule()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private var active by mutableStateOf(ResolvedAudioPolicy("a", PlaybackProfile.AdsOnly, null, 1f, PolicySourceTier.GLOBAL, false))
+    private var active by mutableStateOf(ResolvedAudioPolicy("a", PlaybackProfile.AdsAndPromos, null, 1f, PolicySourceTier.GLOBAL, false))
 
     private fun show(badge: ReadinessBadge = ReadinessBadge.READY) {
         compose.setContent {
             Column(Modifier.requiredWidth(320.dp).verticalScroll(rememberScrollState())) {
                 ProfilePicker(active, badge, true) { duration, profile ->
-                    active = active.copy(profile = profile ?: PlaybackProfile.AdsOnly, scope = profile?.let { duration })
+                    active = active.copy(profile = profile ?: PlaybackProfile.AdsAndPromos, scope = profile?.let { duration })
                 }
             }
         }
@@ -56,7 +56,7 @@ class ProfilePickerTest {
             assertEquals(ProfileScope.EPISODE, active.scope)
         }
         tap(R.string.profile_clear)
-        tap(R.string.profile_ads_only)
+        tap(R.string.ads_and_promos)
         tap(R.string.profile_until_changed)
         compose.runOnIdle { assertEquals(ProfileScope.UNTIL_CHANGED, active.scope) }
         tap(R.string.profile_original)

@@ -18,7 +18,7 @@ data class PlaybackProfile(
 
     companion object {
         val Original = PlaybackProfile(AdPolicyMode.OFF, false)
-        val AdsOnly = PlaybackProfile(AdPolicyMode.AUTO_SKIP, false)
+        val AdsAndPromos = PlaybackProfile(AdPolicyMode.AUTO_SKIP, false)
         val Balanced = PlaybackProfile(AdPolicyMode.AUTO_SKIP, true, ProfanityLevel.STANDARD)
         val Family = PlaybackProfile(AdPolicyMode.AUTO_SKIP, true, ProfanityLevel.STRICT, explicit = true, religious = true)
 

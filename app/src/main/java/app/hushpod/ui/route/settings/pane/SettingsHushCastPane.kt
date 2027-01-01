@@ -150,7 +150,7 @@ import kotlinx.serialization.Serializable
 enum class HushCastSettingsSection(val title: String) {
     HUB("Yada Yada"),
     MUTING("Muting"),
-    SPONSORS("Sponsor skipping"),
+    SPONSORS("Ad skipping"),
     WORD_LIST("Word list"),
     PROCESSING("Processing"),
     ADVANCED("Advanced"),
@@ -553,7 +553,7 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsListItem(
                                 icon = { Icon(Icons.Rounded.Shield, null) },
-                                label = "Sponsor skipping",
+                                label = HushCastSettingsSection.SPONSORS.title,
                                 description = stringResource(adPolicyLabel(selectedAdPolicy)),
                                 index = pos.index,
                                 count = pos.count,
@@ -702,8 +702,9 @@ fun SettingsHushCastPane(
             HushCastSettingsSection.SPONSORS -> {
                 val skippingOn = selectedAdPolicy != AdPolicyMode.OFF
 
+                val adsTitle = stringResource(R.string.ads_and_promos)
                 SettingsLazyColumn(padding) {
-                    settingsGroup(header = "Sponsor & section skipping", key = "policy", spaceAbove = 0.dp) {
+                    settingsGroup(header = adsTitle, key = "policy", spaceAbove = 0.dp) {
                         row { pos ->
                             SettingsGroupSurface(position = pos) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

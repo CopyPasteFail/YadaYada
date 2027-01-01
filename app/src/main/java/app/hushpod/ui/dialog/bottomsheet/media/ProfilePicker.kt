@@ -39,7 +39,7 @@ private enum class Preset(
     val profile: PlaybackProfile?,
 ) {
     ORIGINAL(R.string.profile_original, PlaybackProfile.Original),
-    ADS(R.string.profile_ads_only, PlaybackProfile.AdsOnly),
+    ADS(R.string.ads_and_promos, PlaybackProfile.AdsAndPromos),
     BALANCED(R.string.oobe_preset_balanced, PlaybackProfile.Balanced),
     FAMILY(R.string.oobe_preset_family, PlaybackProfile.Family),
     CUSTOM(R.string.profile_custom, null),

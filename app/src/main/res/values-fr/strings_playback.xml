@@ -35,7 +35,7 @@
     <string name="lineup_item_queued_for_worker">En attente pour votre worker Yada Yada</string>
     <string name="lineup_item_process">Traiter avec Yada Yada</string>
     <string name="lineup_item_remove">Retirer</string>
-    <string name="profile_ads_only">Publicités seulement</string>
+    <string name="ads_and_promos">Pubs et promos</string>
     <string name="profile_custom">Personnalisé</string>
     <string name="profile_original">Audio d’origine</string>
     <string name="settings_car_skip_button_header">Commandes de lecture</string>

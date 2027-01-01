@@ -35,7 +35,7 @@
     <string name="lineup_item_queued_for_worker">Queued for your Yada Yada worker</string>
     <string name="lineup_item_process">Process with Yada Yada</string>
     <string name="lineup_item_remove">Remove</string>
-    <string name="profile_ads_only">Ads only</string>
+    <string name="ads_and_promos">Ads &amp; promos</string>
     <string name="profile_custom">Custom</string>
     <string name="profile_original">Original audio</string>
     <string name="settings_car_skip_button_header">Playback controls</string>

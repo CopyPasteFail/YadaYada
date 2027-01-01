@@ -71,10 +71,10 @@
     <string name="oobe_models_start">Jetzt herunterladen</string>
     <string name="oobe_models_later">Später in den Einstellungen herunterladen</string>
     <string name="oobe_filters_title">Wähle, was gefiltert wird</string>
-    <string name="oobe_filter_ads">Werbung und Sponsoren</string>
+    <string name="oobe_filter_ads">Umgang mit Werbung</string>
     <string name="ad_policy_auto">Automatisch</string>
     <string name="ad_policy_manual">Manuell</string>
-    <string name="oobe_filter_ads_body">Erkannte Werbung bei der Wiedergabe überspringen. Die Datei bleibt unverändert.</string>
+    <string name="oobe_filter_ads_body">Passende Werbung, Podcast-Tipps und Abo-Angebote bei der Wiedergabe überspringen. Die Datei bleibt unverändert.</string>
     <string name="ad_policy_manual_body">Bei erkannter Werbung kannst du mit einem Tippen zum Ende springen.</string>
     <string name="ad_policy_off_body">Werbung vollständig abspielen.</string>
     <string name="oobe_word_filtering">Wortfilter</string>

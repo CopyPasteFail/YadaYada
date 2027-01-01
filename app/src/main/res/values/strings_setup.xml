@@ -71,10 +71,10 @@
     <string name="oobe_models_start">Download now</string>
     <string name="oobe_models_later">Download later in Settings</string>
     <string name="oobe_filters_title">Choose what to filter</string>
-    <string name="oobe_filter_ads">Ads and sponsors</string>
+    <string name="oobe_filter_ads">Ad handling</string>
     <string name="ad_policy_auto">Auto-skip</string>
     <string name="ad_policy_manual">Manual skip</string>
-    <string name="oobe_filter_ads_body">Skip detected ads during playback. The file stays unchanged.</string>
+    <string name="oobe_filter_ads_body">Skip matching ads, show promos and subscription offers during playback. The file stays unchanged.</string>
     <string name="ad_policy_manual_body">Tap Skip during a detected ad to jump to its end.</string>
     <string name="ad_policy_off_body">Play ads without skipping.</string>
     <string name="oobe_word_filtering">Word filtering</string>

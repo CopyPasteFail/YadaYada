@@ -27,14 +27,14 @@ class AudioPolicyResolverTest {
             podcast: PodcastAudioSettings,
         ) = AudioPolicyResolver.resolve(id, once, sticky, podcast, defaults)
 
-        val first = play("a", PlaybackProfile.AdsOnly, show)
+        val first = play("a", PlaybackProfile.AdsAndPromos, show)
         assertFalse(first.wordMutingEnabled)
         assertFalse(first.holdUntilClean)
         assertEquals(AdPolicyMode.OFF, first.adPolicy)
         assertEquals(ProfileScope.EPISODE, first.scope)
         assertEquals(1.75f, first.speed)
 
-        val next = play("b", PlaybackProfile.AdsOnly, show)
+        val next = play("b", PlaybackProfile.AdsAndPromos, show)
         assertEquals(ProfileScope.UNTIL_CHANGED, next.scope)
         assertFalse(next.wordMutingEnabled)
         assertEquals(AdPolicyMode.AUTO_SKIP, next.adPolicy)
