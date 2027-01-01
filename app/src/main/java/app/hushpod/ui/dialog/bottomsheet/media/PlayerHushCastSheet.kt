@@ -7,8 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,16 +19,13 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -40,13 +35,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hushpod.R
-import app.hushpod.ui.hushcast.AdConfidenceChoices
+import app.hushpod.ui.hushcast.AutomaticSkips
 import app.hushpod.ui.hushcast.MuteStyleChoices
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.MuteActionMode
@@ -86,11 +78,11 @@ import java.io.File
 
 @OptIn(
     ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalLayoutApi::class
+    ExperimentalMaterial3ExpressiveApi::class
 )
 @Composable
 fun PlayerHushCastSheet(
+    showTitle: String,
     episodeId: String,
     episodeTitle: String,
     origin: String,
@@ -118,12 +110,6 @@ fun PlayerHushCastSheet(
             ?: ReadinessBadge.NOT_PROCESSED
     }
 
-    val autoSkipScope by settingsRepository.hushCast.adAutoSkipScope.collectAsStateWithLifecycle(
-        initialValue = HushCastEngineBridge.autoSkipScope
-    )
-    val autoSkipClasses by settingsRepository.hushCast.adAutoSkipClasses.collectAsStateWithLifecycle(
-        initialValue = HushCastEngineBridge.autoSkipClasses
-    )
     val muteActionMode by settingsRepository.hushCast.muteActionMode.collectAsStateWithLifecycle(
         initialValue = HushCastEngineBridge.defaultActionMode
     )
@@ -178,13 +164,27 @@ fun PlayerHushCastSheet(
 
             Spacer(Modifier.height(12.dp))
             val policy by HushCastEngineBridge.resolvedAudioPolicyFlow.collectAsStateWithLifecycle()
-            policy?.takeIf { it.episodeId == episodeId }?.let { active ->
-                ProfilePicker(active, badge, origin.isNotBlank()) { duration, profile ->
+            val current = policy?.takeIf { it.episodeId == episodeId }
+            current?.let { active ->
+                ProfilePicker(active, badge, origin.isNotBlank(), muteActionMode) { duration, profile ->
                     player.applyProfile(episodeId, origin, duration, profile)
                 }
             }
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
+
+            if (current?.adPolicy == AdPolicyMode.AUTO_SKIP) {
+                val verified by HushCastEngineBridge.adSkipObserver.episodeAds.collectAsStateWithLifecycle()
+                key(episodeId, origin) {
+                    AutomaticSkips(
+                        repository = settingsRepository,
+                        origin = origin,
+                        show = showTitle,
+                        episode = verified?.takeIf { it.episodeId == episodeId && isDownloaded && badge == ReadinessBadge.READY }?.windows
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
 
             when (badge) {
                 ReadinessBadge.ANALYZING -> {
@@ -380,18 +380,6 @@ fun PlayerHushCastSheet(
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
 
-            if (policy?.takeIf { it.episodeId == episodeId }?.adPolicy == AdPolicyMode.AUTO_SKIP) {
-                Text(
-                    text = stringResource(R.string.confidence_all_shows),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                AdConfidenceChoices(autoSkipScope) { choice ->
-                    scope.launch { settingsRepository.hushCast.setAdAutoSkipScope(choice) }
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-
             TextButton(
                 onClick = { showMoreOptions = !showMoreOptions },
                 modifier = Modifier.fillMaxWidth()
@@ -416,12 +404,17 @@ fun PlayerHushCastSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(6.dp))
-                    MuteStyleChoices(muteActionMode) { mode ->
-                        val target = hushLabels.resolveUserChoice(mode, muteCustomUri)
-                        HushCastEngineBridge.defaultActionMode = target
-                        scope.launch { settingsRepository.hushCast.setMuteActionMode(target) }
+                    val presetStyle = current?.profile?.muteStyle
+                    if (presetStyle != null) {
+                        Text(stringResource(R.string.profile_style, hushLabels.modeLabel(presetStyle)))
+                    } else {
+                        MuteStyleChoices(muteActionMode) { mode ->
+                            val target = hushLabels.resolveUserChoice(mode, muteCustomUri)
+                            HushCastEngineBridge.defaultActionMode = target
+                            scope.launch { settingsRepository.hushCast.setMuteActionMode(target) }
+                        }
                     }
-                    if (hushLabels.isSound(muteActionMode)) {
+                    if (presetStyle == null && hushLabels.isSound(muteActionMode)) {
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = "Mute sound",
@@ -500,57 +493,6 @@ fun PlayerHushCastSheet(
                                     }
                                 },
                                 onTest = { HushCastEngineBridge.previewCustomSound(context, preset.uri) }
-                            )
-                        }
-                    }
-
-                    val podcastAutoSkipClasses by remember(origin) {
-                        settingsRepository.hushCast.podcastAutoSkipClasses(origin)
-                    }.collectAsStateWithLifecycle(initialValue = null)
-                    val effectiveSkipClasses = podcastAutoSkipClasses ?: autoSkipClasses
-                    val hasSkipClassesOverride = podcastAutoSkipClasses != null
-
-                    Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (hasSkipClassesOverride) "Skip categories (this show)" else "Skip categories",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (hasSkipClassesOverride) {
-                            TextButton(
-                                onClick = {
-                                    scope.launch {
-                                        settingsRepository.hushCast.setPodcastAutoSkipClasses(origin, null)
-                                    }
-                                }
-                            ) {
-                                Text("Use global default")
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(
-                            "sponsor_ad" to "Sponsors / ads",
-                            "house_promo" to "Show promos",
-                            "membership_pitch" to "Membership pitches",
-                            "boilerplate" to "Intros / outros"
-                        ).forEach { (cls, label) ->
-                            val selected = cls in effectiveSkipClasses
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    val updated = if (selected) effectiveSkipClasses - cls else effectiveSkipClasses + cls
-                                    scope.launch {
-                                        settingsRepository.hushCast.setPodcastAutoSkipClasses(origin, updated)
-                                    }
-                                },
-                                label = { Text(label) }
                             )
                         }
                     }

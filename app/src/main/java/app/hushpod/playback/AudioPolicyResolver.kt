@@ -1,6 +1,7 @@
 package app.hushpod.playback
 
 import app.hushpod.automute.dsp.AdPolicyMode
+import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.background.PlaybackSpeedResolver
@@ -13,22 +14,32 @@ data class PlaybackProfile(
     val profanity: ProfanityLevel = ProfanityLevel.OFF,
     val explicit: Boolean = false,
     val religious: Boolean = false,
+    val muteStyle: MuteActionMode? = null,
 ) {
     val filters get() = FilterSettings(profanity, explicit, religious)
 
     companion object {
         val Original = PlaybackProfile(AdPolicyMode.OFF, false)
         val AdsAndPromos = PlaybackProfile(AdPolicyMode.AUTO_SKIP, false)
-        val Balanced = PlaybackProfile(AdPolicyMode.AUTO_SKIP, true, ProfanityLevel.STANDARD)
-        val Family = PlaybackProfile(AdPolicyMode.AUTO_SKIP, true, ProfanityLevel.STRICT, explicit = true, religious = true)
+        val ToneItDown = PlaybackProfile(AdPolicyMode.AUTO_SKIP, true, ProfanityLevel.STANDARD, muteStyle = MuteActionMode.VOLUME_DUCK)
+        val Family =
+            PlaybackProfile(
+                AdPolicyMode.AUTO_SKIP,
+                true,
+                ProfanityLevel.STRICT,
+                explicit = true,
+                religious = true,
+                muteStyle = MuteActionMode.HARD_SILENCE,
+            )
 
         fun from(
             ads: AdPolicyMode,
             mute: Boolean,
             filters: FilterSettings,
+            muteStyle: MuteActionMode? = null,
         ): PlaybackProfile =
             if (mute) {
-                PlaybackProfile(ads, true, filters.profanity, filters.explicit, filters.religious)
+                PlaybackProfile(ads, true, filters.profanity, filters.explicit, filters.religious, muteStyle)
             } else {
                 PlaybackProfile(ads, false)
             }
@@ -74,6 +85,7 @@ data class PodcastAudioSettings(
     val muteWords: Boolean? = null,
     val filters: FilterSettings? = null,
     val ads: AdPolicyMode? = null,
+    val muteStyle: MuteActionMode? = null,
 )
 
 object AudioPolicyResolver {
@@ -90,6 +102,7 @@ object AudioPolicyResolver {
                 podcast.ads ?: defaults.ads,
                 podcast.muteWords ?: (podcast.filters != null || defaults.muteWords),
                 podcast.filters ?: defaults.filters,
+                podcast.muteStyle,
             )
         val scope =
             when {

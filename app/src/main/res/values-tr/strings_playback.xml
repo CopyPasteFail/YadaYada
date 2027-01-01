@@ -43,12 +43,10 @@
     <string name="settings_car_skip_button_description">Araçtaki atla düğmesinin ne yapacağını seçin. Bölüm yoksa sonraki bölüme geçer.</string>
     <string name="settings_car_skip_mode_episode">Bölümü atla</string>
     <string name="settings_car_skip_mode_chapter">Sonraki alt bölüm</string>
-    <string name="profile_active">%1$s · %2$s</string>
     <string name="profile_episode">Yalnızca bu bölüm</string>
     <string name="profile_until_changed">Değiştirene kadar</string>
     <string name="profile_podcast">Bu podcast için her zaman</string>
     <string name="profile_default">Uygulama ayarları</string>
-    <string name="profile_apply">%1$s profilini uygula</string>
     <string name="profile_clear_podcast">Podcast filtrelerini sıfırla</string>
     <string name="profile_clear">Geçersiz kılmayı kaldır</string>
     <string name="profile_unchecked">Ses kontrolü tamamlanmadı. Bazı sözcükleri veya reklamları hâlâ duyabilirsiniz.</string>

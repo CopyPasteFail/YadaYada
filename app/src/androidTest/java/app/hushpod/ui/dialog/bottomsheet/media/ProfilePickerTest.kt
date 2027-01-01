@@ -9,6 +9,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -45,10 +47,38 @@ class ProfilePickerTest {
 
     private fun tap(id: Int) = node(id).performScrollTo().performClick()
 
+    private fun choose(id: Int) {
+        val scope =
+            when (active.scope) {
+                ProfileScope.EPISODE -> R.string.profile_episode
+                ProfileScope.UNTIL_CHANGED -> R.string.profile_until_changed
+                ProfileScope.PODCAST -> R.string.profile_podcast
+                null -> R.string.profile_default
+            }
+        tap(scope)
+        compose
+            .onAllNodesWithText(context.getString(id))
+            .onLast()
+            .performScrollTo()
+            .performClick()
+    }
+
+    @Test
+    fun collapsedUntilOpenedAndCancelKeepsThePlayingProfile() {
+        show()
+        node(R.string.oobe_preset_tone_down).assertDoesNotExist()
+        choose(R.string.oobe_preset_tone_down)
+        tap(android.R.string.cancel)
+        compose.runOnIdle { assertEquals(PlaybackProfile.AdsAndPromos, active.profile) }
+        choose(R.string.oobe_preset_tone_down)
+        tap(R.string.profile_episode)
+        compose.runOnIdle { assertEquals(PlaybackProfile.ToneItDown, active.profile) }
+    }
+
     @Test
     fun requiresExplicitDurationAndSupportsClearingEachScope() {
         show()
-        tap(R.string.oobe_preset_family)
+        choose(R.string.oobe_preset_family)
         compose.runOnIdle { assertNull(active.scope) }
         tap(R.string.profile_episode)
         compose.runOnIdle {
@@ -56,10 +86,10 @@ class ProfilePickerTest {
             assertEquals(ProfileScope.EPISODE, active.scope)
         }
         tap(R.string.profile_clear)
-        tap(R.string.ads_and_promos)
+        choose(R.string.ads_and_promos)
         tap(R.string.profile_until_changed)
         compose.runOnIdle { assertEquals(ProfileScope.UNTIL_CHANGED, active.scope) }
-        tap(R.string.profile_original)
+        choose(R.string.profile_original)
         tap(R.string.profile_podcast)
         compose.runOnIdle {
             assertEquals(PlaybackProfile.Original, active.profile)
@@ -72,7 +102,7 @@ class ProfilePickerTest {
     @Test
     fun customAllowsOnlySexualTermsAndManualAdSkipping() {
         show()
-        tap(R.string.profile_custom)
+        choose(R.string.profile_custom)
         tap(R.string.ad_policy_manual)
         tap(R.string.oobe_word_filtering)
         tap(R.string.oobe_filter_explicit)
@@ -80,18 +110,18 @@ class ProfilePickerTest {
         compose.runOnIdle {
             assertEquals(PlaybackProfile(AdPolicyMode.MARK_ONLY, true, explicit = true), active.profile)
         }
-        tap(R.string.profile_custom)
+        choose(R.string.profile_custom)
         node(R.string.oobe_filter_explicit).assertExists()
     }
 
     @Test
     fun pendingChangeDoesNotFollowThePlayerIntoTheNextEpisode() {
         show(ReadinessBadge.NOT_PROCESSED)
-        tap(R.string.oobe_preset_family)
+        choose(R.string.oobe_preset_family)
         node(R.string.profile_unchecked).assertExists()
         compose.runOnIdle { active = active.copy(episodeId = "b") }
         node(R.string.profile_episode).assertDoesNotExist()
-        tap(R.string.profile_original)
+        choose(R.string.profile_original)
         node(R.string.profile_unchecked).assertDoesNotExist()
     }
 }

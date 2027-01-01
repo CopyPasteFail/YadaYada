@@ -19,14 +19,25 @@ enum class AdPolicyMode {
 }
 
 @Serializable
-enum class AdAutoSkipScope {
-    HIGH_CONFIDENCE_ONLY,
-    MODERATE_AND_HIGH,
-    ALL_DETECTED
+enum class AdAutoSkipScope(val percent: Int) {
+    MIN_25(25), MIN_50(50), MIN_65(65), MIN_80(80), MIN_90(90);
+
+    fun includes(ad: AdWindow, categories: Set<String>): Boolean =
+        ad.adClass in categories && ad.confidence >= percent / 100f
+
+    companion object {
+        // Preferences and Android backups both used the old three names.
+        fun fromStored(value: String?): AdAutoSkipScope = when (value) {
+            "ALL_DETECTED" -> MIN_25
+            "MODERATE_AND_HIGH" -> MIN_65
+            "HIGH_CONFIDENCE_ONLY" -> MIN_80
+            else -> entries.find { it.name == value } ?: AdSkipDefaults.scope
+        }
+    }
 }
 
 object AdSkipDefaults {
-    val scope = AdAutoSkipScope.MODERATE_AND_HIGH
+    val scope = AdAutoSkipScope.MIN_65
     val categories = setOf("sponsor_ad", "house_promo", "membership_pitch")
 }
 

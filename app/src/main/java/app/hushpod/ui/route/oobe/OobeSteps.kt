@@ -705,7 +705,7 @@ internal fun OobeContentFilterStep(
                 selected = config.preset,
                 onSelect = { preset ->
                     expanded = false
-                    onConfigChange(config.copy(filters = preset.filters))
+                    onConfigChange(config.copy(filters = preset.filters, muteStyle = preset.muteStyle ?: config.muteStyle))
                 },
                 label = { it.labelRes }
             )

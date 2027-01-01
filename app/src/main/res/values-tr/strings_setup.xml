@@ -81,7 +81,7 @@
     <string name="oobe_customize_words">Kelime filtrelerini özelleştir</string>
     <string name="oobe_own_words">Eklediğiniz kelimeler yine susturulur.</string>
     <string name="oobe_preset_family">Aile dostu</string>
-    <string name="oobe_preset_balanced">Dengeli</string>
+    <string name="oobe_preset_tone_down">Hafiflet</string>
     <string name="oobe_filter_profanity">Küfür</string>
     <string name="oobe_filter_see_muted">Nelerin sessize alındığını gör</string>
     <string name="oobe_level_off">Kapalı</string>
@@ -157,11 +157,35 @@
     <string name="oobe_models_skip_button">Şimdilik atla</string>
     <string name="oobe_models_skip_hint">Cihaz içi yapay zekâyı istediğiniz zaman Ayarlar\'dan indirebilir veya bir bulut ya da bilgisayar sunucusuna bağlanabilirsiniz.</string>
 
-    <string name="confidence_high">Yüksek (%80+)</string>
-    <string name="confidence_likely">Olası (%65+)</string>
-    <string name="confidence_all">Algılanan tüm reklamlar</string>
-    <string name="confidence_all_shows">Otomatik atlama eşiği · Tüm podcast’ler</string>
-    <string name="confidence_hint">Eşiği düşürmek daha fazla reklamı atlar, ancak konuşmalar da atlanabilir.</string>
+    <string name="automatic_skips">Otomatik atlama</string>
+    <string name="skip_all_shows">Tüm podcast’ler</string>
+    <string name="confidence_minimum">Minimum güven düzeyi</string>
+    <string name="skip_more">Daha fazla</string>
+    <string name="skip_fewer">Daha az</string>
+    <string name="confidence_hint">Düşük eşik normal konuşmaları da atlayabilir.</string>
+    <string name="skip_categories">Kategoriler</string>
+    <string name="skip_show_categories">Kategoriler · Bu podcast</string>
+    <string name="skip_this_show">Bu podcast için özelleştir</string>
+    <string name="skip_category_count">%1$d / %2$d</string>
+    <string name="skip_choose_categories">Otomatik atlama için bir kategori seçin.</string>
+    <string name="skip_sponsors">Reklamlar ve sponsor mesajları</string>
+    <string name="skip_promos">Podcast tanıtımları</string>
+    <string name="skip_memberships">Üyelik teklifleri</string>
+    <string name="skip_intros">Giriş ve kapanışlar</string>
+    <string name="skip_preview">Bölüm önizlemesi</string>
+    <string name="skip_none">Bölümün tamamı oynatılır</string>
+    <string name="skip_category_off">%1$s · Kategori kapalı</string>
+    <string name="skip_play">Oynat</string>
+    <string name="profile_original_detail">Değişiklik olmadan oynat</string>
+    <string name="profile_ads_detail">Reklamları atla, kelimeleri koru</string>
+    <string name="profile_tone_detail" formatted="false">Reklamları atla, küfürlerin sesini %10’a indir</string>
+    <string name="profile_family_detail">Reklamları atla ve filtrelenen kelimeleri sustur</string>
+    <string name="profile_custom_detail">Reklam ve kelime filtrelerini seç</string>
+    <string name="profile_style">Bu profilin ayarı %1$s</string>
+    <plurals name="skip_preview_count">
+        <item quantity="one">%1$d bölüm atlanır · %2$s</item>
+        <item quantity="other">%1$d bölüm atlanır · %2$s</item>
+    </plurals>
     <string name="shows_search">Podcast ara</string>
     <string name="shows_popular">Popüler</string>
     <string name="shows_selected">Seçilenler (%1$d)</string>

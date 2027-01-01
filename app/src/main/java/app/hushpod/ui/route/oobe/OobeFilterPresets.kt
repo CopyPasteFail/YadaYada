@@ -4,16 +4,16 @@ import androidx.annotation.StringRes
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.matcher.FilterSettings
-import app.hushpod.automute.matcher.ProfanityLevel
+import app.hushpod.playback.PlaybackProfile
 import app.hushpod.R
 
-enum class OobeFilterPreset(@param:StringRes val labelRes: Int, val filters: FilterSettings) {
-    OFF(R.string.oobe_level_off, FilterSettings()),
-    BALANCED(R.string.oobe_preset_balanced, FilterSettings(profanity = ProfanityLevel.STANDARD)),
-    FAMILY_FRIENDLY(
-        R.string.oobe_preset_family,
-        FilterSettings(profanity = ProfanityLevel.STRICT, explicit = true, religious = true)
-    )
+enum class OobeFilterPreset(@param:StringRes val labelRes: Int, private val profile: PlaybackProfile) {
+    OFF(R.string.oobe_level_off, PlaybackProfile.AdsAndPromos),
+    TONE_IT_DOWN(R.string.oobe_preset_tone_down, PlaybackProfile.ToneItDown),
+    FAMILY_FRIENDLY(R.string.oobe_preset_family, PlaybackProfile.Family);
+
+    val filters get() = profile.filters
+    val muteStyle get() = profile.muteStyle
 }
 
 data class OobeFilterConfig(

@@ -2186,6 +2186,7 @@ fun MediaPlayerBottomSheet(
     }
     if (showHushCastSheet) {
         PlayerHushCastSheet(
+            showTitle = vm.mediaMetadata?.artist?.toString().orEmpty(),
             episodeId = episodeId,
             episodeTitle = vm.mediaMetadata?.title?.toString() ?: "",
             origin = vm.metadataOrigin ?: "",

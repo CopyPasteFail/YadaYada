@@ -1,6 +1,7 @@
 package app.hushpod.playback
 
 import app.hushpod.automute.dsp.AdPolicyMode
+import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.background.ActivePlaybackSource
@@ -15,7 +16,8 @@ import org.junit.Test
 
 class AudioPolicyResolverTest {
     private val defaults = AudioDefaults(1.25f, true, AdPolicyMode.MARK_ONLY, FilterSettings(ProfanityLevel.LIGHT), true)
-    private val show = PodcastAudioSettings(1.5f, true, PlaybackProfile.Family.filters, AdPolicyMode.AUTO_SKIP)
+    private val show =
+        PodcastAudioSettings(1.5f, true, PlaybackProfile.Family.filters, AdPolicyMode.AUTO_SKIP, PlaybackProfile.Family.muteStyle)
 
     @Test
     fun episodeOverridesThePersistentChoiceUntilTheNextEpisode() {
@@ -51,6 +53,19 @@ class AudioPolicyResolverTest {
     }
 
     @Test
+    fun wordStyleFollowsTheProfileAndOldPreferencesStillUseTheGlobalStyle() {
+        val temporary = EpisodeAudioOverride("a", PlaybackProfile.ToneItDown)
+        val active = AudioPolicyResolver.resolve("a", temporary, null, show, defaults)
+        assertEquals(MuteActionMode.VOLUME_DUCK, active.profile.muteStyle)
+        val following = AudioPolicyResolver.resolve("b", temporary, null, show, defaults)
+        assertEquals(MuteActionMode.HARD_SILENCE, following.profile.muteStyle)
+        val sticky = Json.decodeFromString<PlaybackProfile>(Json.encodeToString(PlaybackProfile.ToneItDown))
+        assertEquals(sticky, AudioPolicyResolver.resolve("b", temporary, sticky, show, defaults).profile)
+        val old = Json.decodeFromString<PlaybackProfile>("""{"adPolicy":"AUTO_SKIP","muteWords":true,"profanity":"STANDARD"}""")
+        assertNull(old.muteStyle)
+    }
+
+    @Test
     fun speedOnlyOverrideKeepsPodcastFiltersAndManualSkip() {
         val policy =
             AudioPolicyResolver.resolve(
@@ -68,7 +83,7 @@ class AudioPolicyResolverTest {
 
     @Test
     fun presetsMatchSetupAndCustomChoiceSurvivesSerialization() {
-        assertEquals(OobeFilterPreset.BALANCED.filters, PlaybackProfile.Balanced.filters)
+        assertEquals(OobeFilterPreset.TONE_IT_DOWN.filters, PlaybackProfile.ToneItDown.filters)
         assertEquals(OobeFilterPreset.FAMILY_FRIENDLY.filters, PlaybackProfile.Family.filters)
         val custom = PlaybackProfile(AdPolicyMode.MARK_ONLY, true, ProfanityLevel.OFF, explicit = true)
         val saved = Json.decodeFromString<PlaybackProfile>(Json.encodeToString(custom))

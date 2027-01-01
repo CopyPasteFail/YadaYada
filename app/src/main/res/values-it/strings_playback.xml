@@ -43,12 +43,10 @@
     <string name="settings_car_skip_button_description">Scegli l’azione del pulsante Salta in auto. Senza capitoli, salta l’episodio.</string>
     <string name="settings_car_skip_mode_episode">Salta episodio</string>
     <string name="settings_car_skip_mode_chapter">Capitolo successivo</string>
-    <string name="profile_active">%1$s · %2$s</string>
     <string name="profile_episode">Solo questo episodio</string>
     <string name="profile_until_changed">Finché non lo cambio</string>
     <string name="profile_podcast">Sempre per questo podcast</string>
     <string name="profile_default">Impostazioni app</string>
-    <string name="profile_apply">Applica %1$s</string>
     <string name="profile_clear_podcast">Ripristina filtri del podcast</string>
     <string name="profile_clear">Rimuovi modifica</string>
     <string name="profile_unchecked">Controllo audio incompleto. Potresti ancora sentire alcune parole o pubblicità.</string>

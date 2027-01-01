@@ -81,7 +81,7 @@
     <string name="oobe_customize_words">Customize word filters</string>
     <string name="oobe_own_words">Your own words are still muted.</string>
     <string name="oobe_preset_family">Family-friendly</string>
-    <string name="oobe_preset_balanced">Balanced</string>
+    <string name="oobe_preset_tone_down">Tone it down</string>
     <string name="oobe_filter_profanity">Profanity</string>
     <string name="oobe_filter_see_muted">See what\'s muted</string>
     <string name="oobe_level_off">Off</string>
@@ -157,11 +157,35 @@
     <string name="oobe_models_skip_button">Skip for now</string>
     <string name="oobe_models_skip_hint">You can download on-device AI or connect a cloud or computer server anytime in Settings.</string>
 
-    <string name="confidence_high">High (80%+)</string>
-    <string name="confidence_likely">Likely (65%+)</string>
-    <string name="confidence_all">All detected ads</string>
-    <string name="confidence_all_shows">Auto-skip confidence · All shows</string>
-    <string name="confidence_hint">Lowering the threshold skips more ads and may skip more regular speech.</string>
+    <string name="automatic_skips">Automatic skips</string>
+    <string name="skip_all_shows">All shows</string>
+    <string name="confidence_minimum">Minimum confidence</string>
+    <string name="skip_more">More</string>
+    <string name="skip_fewer">Fewer</string>
+    <string name="confidence_hint">A lower threshold can cut out regular conversation.</string>
+    <string name="skip_categories">Categories</string>
+    <string name="skip_show_categories">Categories · This show</string>
+    <string name="skip_this_show">Customize for this show</string>
+    <string name="skip_category_count">%1$d of %2$d</string>
+    <string name="skip_choose_categories">Choose a category to enable automatic skips.</string>
+    <string name="skip_sponsors">Ads &amp; sponsor reads</string>
+    <string name="skip_promos">Podcast promos</string>
+    <string name="skip_memberships">Membership pitches</string>
+    <string name="skip_intros">Intros &amp; outros</string>
+    <string name="skip_preview">Episode preview</string>
+    <string name="skip_none">Would play the whole episode</string>
+    <string name="skip_category_off">%1$s · Category off</string>
+    <string name="skip_play">Play</string>
+    <string name="profile_original_detail">Play everything unchanged</string>
+    <string name="profile_ads_detail">Skip ads and promos, keep every word</string>
+    <string name="profile_tone_detail" formatted="false">Skip ads and lower stronger language to 10% volume</string>
+    <string name="profile_family_detail">Skip ads and silence all filtered words</string>
+    <string name="profile_custom_detail">Choose how to handle ads and words</string>
+    <string name="profile_style">This profile uses %1$s</string>
+    <plurals name="skip_preview_count">
+        <item quantity="one">Would skip %1$d segment · %2$s</item>
+        <item quantity="other">Would skip %1$d segments · %2$s</item>
+    </plurals>
     <string name="shows_search">Search podcasts</string>
     <string name="shows_popular">Popular</string>
     <string name="shows_selected">Selected (%1$d)</string>

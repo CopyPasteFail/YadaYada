@@ -43,12 +43,10 @@
     <string name="settings_car_skip_button_description">Legt fest, was die Überspringen-Taste im Auto tut. Ohne Kapitel wird die Folge übersprungen.</string>
     <string name="settings_car_skip_mode_episode">Folge überspringen</string>
     <string name="settings_car_skip_mode_chapter">Nächstes Kapitel</string>
-    <string name="profile_active">%1$s · %2$s</string>
     <string name="profile_episode">Nur diese Folge</string>
     <string name="profile_until_changed">Bis ich es ändere</string>
     <string name="profile_podcast">Immer für diesen Podcast</string>
     <string name="profile_default">App-Einstellungen</string>
-    <string name="profile_apply">%1$s anwenden</string>
     <string name="profile_clear_podcast">Podcast-Filter zurücksetzen</string>
     <string name="profile_clear">Auswahl aufheben</string>
     <string name="profile_unchecked">Audioprüfung unvollständig. Wörter oder Werbung sind eventuell noch zu hören.</string>

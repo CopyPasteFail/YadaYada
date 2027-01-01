@@ -43,12 +43,10 @@
     <string name="settings_car_skip_button_description">Choose what the car’s skip button does. Falls back to Skip episode when there are no chapters.</string>
     <string name="settings_car_skip_mode_episode">Skip episode</string>
     <string name="settings_car_skip_mode_chapter">Next chapter</string>
-    <string name="profile_active">%1$s · %2$s</string>
     <string name="profile_episode">Just this episode</string>
     <string name="profile_until_changed">Until I change it</string>
     <string name="profile_podcast">Always for this podcast</string>
     <string name="profile_default">App settings</string>
-    <string name="profile_apply">Apply %1$s for</string>
     <string name="profile_clear_podcast">Reset podcast filters</string>
     <string name="profile_clear">Clear override</string>
     <string name="profile_unchecked">Audio check incomplete. Some words or ads may still play.</string>

@@ -2,8 +2,10 @@ package app.hushpod.automute.dsp
 
 import androidx.media3.common.Player
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
 
 data class AdSkipEvent(
@@ -30,8 +32,10 @@ class AdSkipPlaybackObserver {
     @Volatile
     var autoSkipClasses: Set<String> = AdSkipDefaults.categories
 
-    @Volatile
-    private var adWindows: List<AdWindow> = emptyList()
+    // The preview must use the same verified download as playback, even after a re-download.
+    data class EpisodeAds(val episodeId: String, val windows: List<AdWindow>)
+    private val _episodeAds = MutableStateFlow<EpisodeAds?>(null)
+    val episodeAds = _episodeAds.asStateFlow()
 
     private val autoSkippedStartMs = ConcurrentHashMap.newKeySet<Long>()
     private val userBypassedStartMs = ConcurrentHashMap.newKeySet<Long>()
@@ -39,29 +43,22 @@ class AdSkipPlaybackObserver {
     private val _skipEvents = MutableSharedFlow<AdSkipEvent>(extraBufferCapacity = 4)
     val skipEvents: SharedFlow<AdSkipEvent> = _skipEvents.asSharedFlow()
 
-    fun shouldAutoSkip(ad: AdWindow): Boolean {
-        if (ad.adClass !in autoSkipClasses) return false
-        return when (autoSkipScope) {
-            AdAutoSkipScope.HIGH_CONFIDENCE_ONLY -> ad.isHighConfidence || ad.confidence >= 0.80f
-            AdAutoSkipScope.MODERATE_AND_HIGH -> ad.isHighConfidence || ad.confidence >= 0.65f
-            AdAutoSkipScope.ALL_DETECTED -> true
-        }
-    }
+    fun shouldAutoSkip(ad: AdWindow): Boolean = autoSkipScope.includes(ad, autoSkipClasses)
 
-    fun setEpisodeAds(windows: List<AdWindow>, policy: AdPolicyMode) {
+    fun setEpisodeAds(windows: List<AdWindow>, policy: AdPolicyMode, episodeId: String = "") {
         policyMode = policy
-        adWindows = windows.sortedBy { it.startMs }
+        _episodeAds.value = EpisodeAds(episodeId, windows.sortedBy { it.startMs })
         autoSkippedStartMs.clear()
         userBypassedStartMs.clear()
     }
 
     fun clear() {
-        adWindows = emptyList()
+        _episodeAds.value = null
         autoSkippedStartMs.clear()
         userBypassedStartMs.clear()
     }
 
-    fun getAdWindows(): List<AdWindow> = adWindows
+    fun getAdWindows(): List<AdWindow> = episodeAds.value?.windows.orEmpty()
 
     /** Whether playback will jump past [ad] on its own (auto-skip on, in scope, not bypassed by Undo). */
     fun willAutoSkip(ad: AdWindow): Boolean =
@@ -76,7 +73,7 @@ class AdSkipPlaybackObserver {
         if (!player.isPlaying) return false
 
         val pos = player.currentPosition
-        for (ad in adWindows) {
+        for (ad in getAdWindows()) {
             if (!shouldAutoSkip(ad)) continue
             if (ad.startMs in userBypassedStartMs) continue
             val effectiveStart = (ad.startMs - leadToleranceMs).coerceAtLeast(0L)
@@ -111,7 +108,7 @@ class AdSkipPlaybackObserver {
 
     fun getActiveAutoSkipRanges(): List<SkipAwareSeekCalculator.SkipRange> {
         if (policyMode != AdPolicyMode.AUTO_SKIP) return emptyList()
-        return adWindows
+        return getAdWindows()
             .filter { shouldAutoSkip(it) && it.startMs !in userBypassedStartMs }
             .map { SkipAwareSeekCalculator.SkipRange(it.startMs, it.endMs) }
     }

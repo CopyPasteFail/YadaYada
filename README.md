@@ -9,9 +9,13 @@ An Android podcast player that finds ads in downloaded episodes and skips them d
 1. Choose on-device processing and download the models over Wi-Fi.
 2. In **Add your shows**, search by name, browse the charts or import OPML. Tap a cover to select it. Tap **Selected** to review your picks before finishing. Change the chart region using the country code. OPML does not transfer playback history.
 3. Download an episode. Auto-skip jumps past detected ads. Manual skip shows a skip button instead. Use Undo if the player skips something you want to hear.
-4. Tap the shield in the full player to change filters while you listen. Choose Original audio, Ads & promos, Balanced, Family-friendly or Custom. Apply it to this episode, keep it across shows until you change it, or save it for this podcast. Playback speed stays the same.
+4. Tap the shield in the full player and expand the active profile. Choose Original audio, Ads & promos, Tone it down, Family-friendly or Custom. Apply it to this episode, keep it across shows until you change it, or save it for this podcast. Playback speed stays the same.
 
 **Ads & promos** skips sponsors, show promos and subscription pitches at 65% confidence or higher by default. Intros and outros stay on. All auto-skip profiles share the confidence setting. You can override categories for an individual show. Saved choices take precedence over defaults.
+
+Under **Automatic skips**, move the slider toward **More** to include lower scores or **Fewer** to require higher confidence. Open **Episode preview** to see how much audio would be skipped and which breaks qualify. Release the slider to apply the new minimum across shows. To change only one show’s categories, expand **Categories** and enable **Customize for this show**.
+
+**Tone it down** lowers strong and moderate profanity to 10% volume. **Family-friendly** silences all filtered words, including sexual terms and religious exclamations. Selecting a profile in the player leaves your app-wide mute style alone.
 
 Changing confidence or categories uses the scores saved with the download. It does not rerun the models or uncover breaks the detector missed. For a checked download, switching profiles uses the existing timestamps. If you want playback to wait for analysis, turn on **Wait for filtering before playing**. Choosing Family-friendly alone still allows unchecked audio when that setting is off.
 

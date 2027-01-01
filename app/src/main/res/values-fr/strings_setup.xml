@@ -81,7 +81,7 @@
     <string name="oobe_customize_words">Personnaliser les filtres de mots</string>
     <string name="oobe_own_words">Les mots que vous avez ajoutés restent coupés.</string>
     <string name="oobe_preset_family">Pour toute la famille</string>
-    <string name="oobe_preset_balanced">Équilibré</string>
+    <string name="oobe_preset_tone_down">Adoucir</string>
     <string name="oobe_filter_profanity">Grossièretés</string>
     <string name="oobe_filter_see_muted">Voir ce qui est coupé</string>
     <string name="oobe_level_off">Non</string>
@@ -157,11 +157,36 @@
     <string name="oobe_models_skip_button">Ignorer pour le moment</string>
     <string name="oobe_models_skip_hint">Vous pourrez télécharger l\'IA locale ou connecter un serveur cloud ou ordinateur à tout moment dans les Paramètres.</string>
 
-    <string name="confidence_high">Élevée (80 %+)</string>
-    <string name="confidence_likely">Probable (65 %+)</string>
-    <string name="confidence_all">Toutes les pubs détectées</string>
-    <string name="confidence_all_shows">Seuil de saut automatique · Tous les podcasts</string>
-    <string name="confidence_hint">Un seuil plus bas saute plus de pubs, mais peut aussi couper des dialogues.</string>
+    <string name="automatic_skips">Sauts automatiques</string>
+    <string name="skip_all_shows">Tous les podcasts</string>
+    <string name="confidence_minimum">Confiance minimale</string>
+    <string name="skip_more">Plus</string>
+    <string name="skip_fewer">Moins</string>
+    <string name="confidence_hint">Un seuil plus bas risque de couper des conversations.</string>
+    <string name="skip_categories">Catégories</string>
+    <string name="skip_show_categories">Catégories · Ce podcast</string>
+    <string name="skip_this_show">Personnaliser pour ce podcast</string>
+    <string name="skip_category_count">%1$d sur %2$d</string>
+    <string name="skip_choose_categories">Choisissez une catégorie pour activer les sauts automatiques.</string>
+    <string name="skip_sponsors">Publicités et sponsors</string>
+    <string name="skip_promos">Promos de podcasts</string>
+    <string name="skip_memberships">Offres d’abonnement</string>
+    <string name="skip_intros">Génériques de début et de fin</string>
+    <string name="skip_preview">Aperçu de l’épisode</string>
+    <string name="skip_none">Lecture de l’épisode entier</string>
+    <string name="skip_category_off">%1$s · Catégorie désactivée</string>
+    <string name="skip_play">Lire</string>
+    <string name="profile_original_detail">Tout écouter sans filtre</string>
+    <string name="profile_ads_detail">Ignorer les pubs, garder tous les mots</string>
+    <string name="profile_tone_detail" formatted="false">Ignorer les pubs et baisser les gros mots à 10 %</string>
+    <string name="profile_family_detail">Ignorer les pubs et couper tous les mots filtrés</string>
+    <string name="profile_custom_detail">Choisir les filtres de pubs et de mots</string>
+    <string name="profile_style">Ce profil utilise %1$s</string>
+    <plurals name="skip_preview_count">
+        <item quantity="one">%1$d passage ignoré · %2$s</item>
+        <item quantity="many">%1$d passages ignorés · %2$s</item>
+        <item quantity="other">%1$d passages ignorés · %2$s</item>
+    </plurals>
     <string name="shows_search">Rechercher un podcast</string>
     <string name="shows_popular">Populaires</string>
     <string name="shows_selected">Sélection (%1$d)</string>

@@ -43,12 +43,10 @@
     <string name="settings_car_skip_button_description">Choisissez l’action du bouton Passer en voiture. Sans chapitres, passe l’épisode.</string>
     <string name="settings_car_skip_mode_episode">Passer l’épisode</string>
     <string name="settings_car_skip_mode_chapter">Chapitre suivant</string>
-    <string name="profile_active">%1$s · %2$s</string>
     <string name="profile_episode">Cet épisode seulement</string>
     <string name="profile_until_changed">Jusqu’au prochain changement</string>
     <string name="profile_podcast">Toujours pour ce podcast</string>
     <string name="profile_default">Réglages de l’application</string>
-    <string name="profile_apply">Appliquer %1$s</string>
     <string name="profile_clear_podcast">Réinitialiser les filtres du podcast</string>
     <string name="profile_clear">Annuler la modification</string>
     <string name="profile_unchecked">Vérification audio incomplète. Des mots ou des publicités peuvent encore être audibles.</string>

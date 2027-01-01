@@ -193,7 +193,7 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
                         if (profile == null) dao.deletePodcastAdPolicy(origin)
                         else dao.upsertPodcastAdPolicy(PodcastAdPolicyEntity(origin, profile.adPolicy.name))
                         HushCastPrefs.setPodcastFilters(context, origin, profile?.takeIf { it.muteWords }?.filters)
-                        settings.setPodcastWordMuting(origin, profile?.muteWords)
+                        settings.setPodcastWordMuting(origin, profile?.muteWords, profile?.muteStyle)
                         settings.setPlaybackProfile(null)
                     }
                 }

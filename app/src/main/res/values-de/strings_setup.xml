@@ -81,7 +81,7 @@
     <string name="oobe_customize_words">Wortfilter anpassen</string>
     <string name="oobe_own_words">Deine eigenen Wörter bleiben stummgeschaltet.</string>
     <string name="oobe_preset_family">Familienfreundlich</string>
-    <string name="oobe_preset_balanced">Ausgewogen</string>
+    <string name="oobe_preset_tone_down">Abmildern</string>
     <string name="oobe_filter_profanity">Schimpfwörter</string>
     <string name="oobe_filter_see_muted">Wörter anzeigen</string>
     <string name="oobe_level_off">Aus</string>
@@ -157,11 +157,35 @@
     <string name="oobe_models_skip_button">Vorerst überspringen</string>
     <string name="oobe_models_skip_hint">Du kannst die Geräte-KI jederzeit in den Einstellungen herunterladen oder einen Cloud- bzw. Computer-Server verbinden.</string>
 
-    <string name="confidence_high">Hoch (80 %+)</string>
-    <string name="confidence_likely">Wahrscheinlich (65 %+)</string>
-    <string name="confidence_all">Alle erkannten Anzeigen</string>
-    <string name="confidence_all_shows">Automatisch überspringen · Alle Podcasts</string>
-    <string name="confidence_hint">Ein niedrigerer Schwellenwert überspringt mehr Werbung, kann aber auch normale Gespräche überspringen.</string>
+    <string name="automatic_skips">Automatisch überspringen</string>
+    <string name="skip_all_shows">Alle Podcasts</string>
+    <string name="confidence_minimum">Mindestkonfidenz</string>
+    <string name="skip_more">Mehr</string>
+    <string name="skip_fewer">Weniger</string>
+    <string name="confidence_hint">Bei niedrigerem Wert können auch normale Gespräche übersprungen werden.</string>
+    <string name="skip_categories">Kategorien</string>
+    <string name="skip_show_categories">Kategorien · Dieser Podcast</string>
+    <string name="skip_this_show">Für diesen Podcast anpassen</string>
+    <string name="skip_category_count">%1$d von %2$d</string>
+    <string name="skip_choose_categories">Wähle mindestens eine Kategorie zum Überspringen aus.</string>
+    <string name="skip_sponsors">Werbung &amp; Sponsoren</string>
+    <string name="skip_promos">Podcast-Trailer</string>
+    <string name="skip_memberships">Abo-Aufrufe</string>
+    <string name="skip_intros">Intros &amp; Outros</string>
+    <string name="skip_preview">Folgenvorschau</string>
+    <string name="skip_none">Die ganze Folge wird abgespielt</string>
+    <string name="skip_category_off">%1$s · Kategorie aus</string>
+    <string name="skip_play">Abspielen</string>
+    <string name="profile_original_detail">Alles unverändert abspielen</string>
+    <string name="profile_ads_detail">Werbung überspringen, alle Wörter hören</string>
+    <string name="profile_tone_detail" formatted="false">Werbung überspringen und Schimpfwörter auf 10 % absenken</string>
+    <string name="profile_family_detail">Werbung überspringen und alle gefilterten Wörter stummschalten</string>
+    <string name="profile_custom_detail">Werbung und Wortfilter selbst einstellen</string>
+    <string name="profile_style">Dieses Profil nutzt %1$s</string>
+    <plurals name="skip_preview_count">
+        <item quantity="one">%1$d Abschnitt übersprungen · %2$s</item>
+        <item quantity="other">%1$d Abschnitte übersprungen · %2$s</item>
+    </plurals>
     <string name="shows_search">Podcasts suchen</string>
     <string name="shows_popular">Beliebt</string>
     <string name="shows_selected">Auswahl (%1$d)</string>

@@ -405,7 +405,7 @@ class PlaybackService : MediaLibraryService() {
             ) { audio, policy, mode ->
                 HushCastEngineBridge.defaultActionMode = mode
                 if (audio == null || policy?.episodeId != audio.episodeId || !policy.wordMutingEnabled) null
-                else Triple(audio, policy.filterSettings, mode)
+                else Triple(audio, policy.filterSettings, policy.profile.muteStyle ?: mode)
             }.distinctUntilChanged().collectLatest { selection ->
                 if (selection == null) {
                     HushCastEngineBridge.autoMuteProcessor.updateWindows(emptyList())
@@ -615,9 +615,10 @@ class PlaybackService : MediaLibraryService() {
             settingsRepository.behavior.podcastPlaybackSpeed(origin),
             settings.podcastWordMuting(origin),
             HushCastPrefs.podcastFiltersFlow(this, origin),
-            autoMuteDb.dao().observePodcastAdPolicy(origin)
-        ) { speed, mute, filters, ads ->
-            PodcastAudioSettings(speed, mute, filters, AdPolicyMode.entries.find { it.name == ads?.policyMode })
+            autoMuteDb.dao().observePodcastAdPolicy(origin),
+            settings.podcastMuteStyle(origin)
+        ) { speed, mute, filters, ads, style ->
+            PodcastAudioSettings(speed, mute, filters, AdPolicyMode.entries.find { it.name == ads?.policyMode }, style)
         }
         return combine(
             HushCastEngineBridge.episodeAudioOverrideFlow,
@@ -695,7 +696,7 @@ class PlaybackService : MediaLibraryService() {
                             if (verifiedAudio.value == null) {
                                 verifiedAudio.value = VerifiedAudio(episodeId, sha)
                                 val current = HushCastEngineBridge.resolvedAudioPolicyFlow.value?.takeIf { it.episodeId == episodeId }
-                                HushCastEngineBridge.adSkipObserver.setEpisodeAds(ads, current?.adPolicy ?: resolvedPolicy.adPolicy)
+                                HushCastEngineBridge.adSkipObserver.setEpisodeAds(ads, current?.adPolicy ?: resolvedPolicy.adPolicy, episodeId)
                             }
                             checkActiveSkipsNow()
                             schedulePositionCallbacks()
@@ -990,7 +991,7 @@ class PlaybackService : MediaLibraryService() {
             injectAd = { ad, policy ->
                 val observer = HushCastEngineBridge.adSkipObserver
                 val windows = (observer.getAdWindows() + ad).sortedBy { it.startMs }
-                observer.setEpisodeAds(windows, policy ?: observer.policyMode)
+                observer.setEpisodeAds(windows, policy ?: observer.policyMode, currentPlayerEpisodeId.orEmpty())
                 schedulePositionCallbacks()
                 carCommands?.refresh()
             },

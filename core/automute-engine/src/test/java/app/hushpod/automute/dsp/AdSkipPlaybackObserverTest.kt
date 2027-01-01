@@ -25,16 +25,39 @@ class AdSkipPlaybackObserverTest {
         observer.setEpisodeAds(listOf(pitch, promo), AdPolicyMode.AUTO_SKIP)
         assertEquals(listOf(pitch.startMs, promo.startMs), observer.getActiveAutoSkipRanges().map { it.startMs })
 
-        observer.autoSkipScope = AdAutoSkipScope.HIGH_CONFIDENCE_ONLY
+        observer.autoSkipScope = AdAutoSkipScope.MIN_80
         assertFalse(observer.willAutoSkip(pitch))
         assertTrue(observer.willAutoSkip(promo))
-        observer.autoSkipScope = AdAutoSkipScope.MODERATE_AND_HIGH
+        observer.autoSkipScope = AdAutoSkipScope.MIN_65
         assertTrue(observer.willAutoSkip(pitch))
 
         observer.bypassAd(pitch.startMs)
-        observer.autoSkipScope = AdAutoSkipScope.ALL_DETECTED
+        observer.autoSkipScope = AdAutoSkipScope.MIN_25
         assertFalse(observer.willAutoSkip(pitch))
         observer.autoSkipClasses = setOf("sponsor_ad")
         assertFalse(observer.willAutoSkip(promo))
+    }
+
+    @Test
+    fun legacyAndCurrentPreferencesResolveToSliderStops() {
+        assertEquals(AdAutoSkipScope.MIN_25, AdAutoSkipScope.fromStored("ALL_DETECTED"))
+        assertEquals(AdAutoSkipScope.MIN_65, AdAutoSkipScope.fromStored("MODERATE_AND_HIGH"))
+        assertEquals(AdAutoSkipScope.MIN_80, AdAutoSkipScope.fromStored("HIGH_CONFIDENCE_ONLY"))
+        assertEquals(AdAutoSkipScope.MIN_65, AdAutoSkipScope.fromStored("unknown"))
+        assertEquals(AdAutoSkipScope.MIN_65, AdAutoSkipScope.fromStored(null))
+        for (stop in AdAutoSkipScope.entries) assertEquals(stop, AdAutoSkipScope.fromStored(stop.name))
+    }
+
+    @Test
+    fun everyStopChecksTheNumericScoreEvenIfTheOldHighConfidenceFlagIsSet() {
+        val observer = AdSkipPlaybackObserver()
+        assertEquals(listOf(25, 50, 65, 80, 90), AdAutoSkipScope.entries.map { it.percent })
+        for (stop in AdAutoSkipScope.entries) {
+            observer.autoSkipScope = stop
+            val threshold = stop.percent / 100f
+            assertTrue(observer.willAutoSkip(AdWindow(0, 5000, threshold, isHighConfidence = false)))
+            assertFalse(observer.willAutoSkip(AdWindow(0, 5000, threshold - 0.001f, isHighConfidence = true)))
+            assertFalse(observer.willAutoSkip(AdWindow(0, 5000, 1f, adClass = "boilerplate")))
+        }
     }
 }

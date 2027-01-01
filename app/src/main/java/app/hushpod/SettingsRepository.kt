@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.hushpod.automute.dsp.AdSkipDefaults
+import app.hushpod.automute.dsp.MuteActionMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -1061,9 +1062,7 @@ class SettingsRepository(val context: Context) {
         }
 
         val adAutoSkipScope: Flow<app.hushpod.automute.dsp.AdAutoSkipScope> = dataStore.data.map { preferences ->
-            val raw = preferences[SettingsKeys.HUSHCAST_AD_AUTO_SKIP_SCOPE]
-            runCatching { raw?.let { app.hushpod.automute.dsp.AdAutoSkipScope.valueOf(it) } }.getOrNull()
-                ?: AdSkipDefaults.scope
+            app.hushpod.automute.dsp.AdAutoSkipScope.fromStored(preferences[SettingsKeys.HUSHCAST_AD_AUTO_SKIP_SCOPE])
         }
 
         suspend fun setAdAutoSkipScope(scope: app.hushpod.automute.dsp.AdAutoSkipScope) = dataStore.edit { preferences ->
@@ -1140,23 +1139,44 @@ class SettingsRepository(val context: Context) {
             }
         }
 
-        suspend fun setPodcastWordMuting(origin: String, enabled: Boolean?) {
+        private fun podcastStyleKey(origin: String) = stringPreferencesKey("podcast_word_style_${origin.hashCode()}")
+
+        fun podcastMuteStyle(origin: String): Flow<MuteActionMode?> = dataStore.data.map { preferences ->
+            val saved = preferences[podcastStyleKey(origin)]
+            MuteActionMode.entries.find { it.name == saved }
+        }
+
+        suspend fun setPodcastWordMuting(origin: String, enabled: Boolean?, style: MuteActionMode? = null) {
             val key = booleanPreferencesKey("podcast_word_muting_${origin.hashCode()}")
+            val styleKey = podcastStyleKey(origin)
             dataStore.edit { preferences ->
                 if (enabled == null) preferences.remove(key)
                 else preferences[key] = enabled
+                if (enabled == true && style != null) preferences[styleKey] = style.name
+                else preferences.remove(styleKey)
+            }
+        }
+
+        private fun skipClassesKey(origin: String?) =
+            if (origin.isNullOrBlank()) HUSHCAST_AUTO_SKIP_CLASSES_KEY
+            else androidx.datastore.preferences.core.stringSetPreferencesKey("podcast_auto_skip_classes_${origin.hashCode()}")
+
+        suspend fun setAutoSkipCategory(origin: String?, category: String, enabled: Boolean) {
+            val key = skipClassesKey(origin)
+            dataStore.edit { preferences ->
+                val current = preferences[key] ?: preferences[HUSHCAST_AUTO_SKIP_CLASSES_KEY] ?: AdSkipDefaults.categories
+                preferences[key] = if (enabled) current + category else current - category
             }
         }
 
         fun podcastAutoSkipClasses(origin: String): Flow<Set<String>?> {
-            val key = androidx.datastore.preferences.core.stringSetPreferencesKey("podcast_auto_skip_classes_${origin.hashCode()}")
-            return dataStore.data.map { preferences ->
-                preferences[key]
-            }
+            val key = skipClassesKey(origin)
+            return dataStore.data.map { preferences -> preferences[key] }
         }
 
         suspend fun setPodcastAutoSkipClasses(origin: String, classes: Set<String>?) {
-            val key = androidx.datastore.preferences.core.stringSetPreferencesKey("podcast_auto_skip_classes_${origin.hashCode()}")
+            if (origin.isBlank()) return
+            val key = skipClassesKey(origin)
             dataStore.edit { preferences ->
                 if (classes == null) preferences.remove(key)
                 else preferences[key] = classes

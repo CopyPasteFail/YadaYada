@@ -24,7 +24,7 @@ class OobeFilterPresetsTest {
     fun `word presets are independent of ad policy and mute style`() {
         val presets = mapOf(
             OobeFilterPreset.OFF to FilterSettings(ProfanityLevel.OFF),
-            OobeFilterPreset.BALANCED to FilterSettings(ProfanityLevel.STANDARD),
+            OobeFilterPreset.TONE_IT_DOWN to FilterSettings(ProfanityLevel.STANDARD),
             OobeFilterPreset.FAMILY_FRIENDLY to FilterSettings(ProfanityLevel.STRICT, explicit = true, religious = true)
         )
         for (policy in AdPolicyMode.entries) {

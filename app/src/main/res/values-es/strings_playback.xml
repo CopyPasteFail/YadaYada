@@ -43,12 +43,10 @@
     <string name="settings_car_skip_button_description">Elige qué hace el botón de saltar en el coche. Sin capítulos, salta el episodio.</string>
     <string name="settings_car_skip_mode_episode">Saltar episodio</string>
     <string name="settings_car_skip_mode_chapter">Siguiente capítulo</string>
-    <string name="profile_active">%1$s · %2$s</string>
     <string name="profile_episode">Solo este episodio</string>
     <string name="profile_until_changed">Hasta que lo cambie</string>
     <string name="profile_podcast">Siempre para este pódcast</string>
     <string name="profile_default">Ajustes de la aplicación</string>
-    <string name="profile_apply">Aplicar %1$s</string>
     <string name="profile_clear_podcast">Restablecer filtros del pódcast</string>
     <string name="profile_clear">Quitar cambio</string>
     <string name="profile_unchecked">Análisis de audio incompleto. Es posible que aún se oigan algunas palabras o anuncios.</string>

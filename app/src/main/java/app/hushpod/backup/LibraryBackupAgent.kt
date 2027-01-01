@@ -13,6 +13,7 @@ import app.hushpod.api.db.model.PodcastModel
 import app.hushpod.api.db.model.QueueItemModel
 import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
+import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.engine.DownloadAnalysisMethod
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.WhisperModelTier
@@ -72,6 +73,7 @@ internal data class Show(
     val profanity: ProfanityLevel? = null,
     val explicit: Boolean = false,
     val religious: Boolean = false,
+    val muteStyle: MuteActionMode? = null,
     val progress: MutableMap<String, Progress> = mutableMapOf(),
     val queue: MutableMap<String, Int> = mutableMapOf(),
     val memberships: MutableList<Membership> = mutableListOf(),
@@ -100,7 +102,7 @@ private data class Snapshot(
     val history: List<Visit>,
     val speed: Float,
     val ads: AdPolicyMode,
-    val scope: AdAutoSkipScope,
+    val scope: String,
     val classes: Set<String>,
     val mute: Boolean,
     val tier: WhisperModelTier,
@@ -157,6 +159,7 @@ private suspend fun Context.snapshot(db: AppDatabase): Snapshot {
                     profanity = filters?.profanity,
                     explicit = filters?.explicit ?: false,
                     religious = filters?.religious ?: false,
+                    muteStyle = prefs.podcastMuteStyle(origin).first(),
                 )
         }
     for ((state, episode) in db.podcastEpisodePlayStates().allSync()) {
@@ -189,7 +192,7 @@ private suspend fun Context.snapshot(db: AppDatabase): Snapshot {
         visits,
         settings.behavior.playerPlaybackSpeed.first(),
         prefs.adPolicyMode.first(),
-        prefs.adAutoSkipScope.first(),
+        prefs.adAutoSkipScope.first().name,
         prefs.adAutoSkipClasses.first(),
         prefs.wordMutingEnabled.first(),
         HushCastPrefs.getWhisperModelTier(this),
@@ -211,7 +214,7 @@ private suspend fun Context.restore(
     val prefs = settings.hushCast
     settings.behavior.setPlayerPlaybackSpeed(data.speed)
     prefs.setAdPolicyMode(data.ads)
-    prefs.setAdAutoSkipScope(data.scope)
+    prefs.setAdAutoSkipScope(AdAutoSkipScope.fromStored(data.scope))
     prefs.setAdAutoSkipClasses(data.classes)
     prefs.setWordMutingEnabled(data.mute)
     HushCastPrefs.setWhisperModelTier(this, data.tier)
@@ -244,7 +247,7 @@ private suspend fun Context.restore(
             )
             db.podcastSubscriptions().subscribe(url)
             settings.behavior.setPodcastPlaybackSpeed(url, show.speed)
-            prefs.setPodcastWordMuting(url, show.mute)
+            prefs.setPodcastWordMuting(url, show.mute, show.muteStyle)
             show.profanity?.let { HushCastPrefs.setPodcastFilters(this@restore, url, FilterSettings(it, show.explicit, show.religious)) }
             prefs.setPodcastAutoSkipClasses(url, show.classes)
             prefs.setPodcastDisableAutoProcess(url, show.disabled)

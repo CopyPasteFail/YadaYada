@@ -135,7 +135,7 @@ import app.hushpod.ui.component.settings.SettingsListItem
 import app.hushpod.ui.component.settings.SettingsSwitchListItem
 import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalSettingsRepository
-import app.hushpod.ui.hushcast.AdConfidenceChoices
+import app.hushpod.ui.hushcast.AutomaticSkips
 import app.hushpod.ui.hushcast.AdPolicyChoices
 import app.hushpod.ui.hushcast.HushCastLabels
 import app.hushpod.ui.hushcast.MuteStyleChoices
@@ -213,12 +213,6 @@ fun SettingsHushCastPane(
     )
     val selectedAdPolicy by settingsRepository.hushCast.adPolicyMode.collectAsStateWithLifecycle(
         initialValue = HushCastEngineBridge.defaultAdPolicy
-    )
-    val selectedAutoSkipScope by settingsRepository.hushCast.adAutoSkipScope.collectAsStateWithLifecycle(
-        initialValue = HushCastEngineBridge.autoSkipScope
-    )
-    val selectedClasses by settingsRepository.hushCast.adAutoSkipClasses.collectAsStateWithLifecycle(
-        initialValue = HushCastEngineBridge.autoSkipClasses
     )
     val muteCustomSoundUri by settingsRepository.hushCast.muteCustomSoundUri.collectAsStateWithLifecycle(initialValue = null)
     val sponsorSkipSoundEnabled by settingsRepository.hushCast.sponsorSkipSoundEnabled.collectAsStateWithLifecycle(
@@ -718,43 +712,10 @@ fun SettingsHushCastPane(
                     }
 
                     if (selectedAdPolicy == AdPolicyMode.AUTO_SKIP) {
-                        settingsGroup(header = "Confidence", key = "confidence") {
+                        settingsGroup(key = "confidence") {
                             row { pos ->
                                 SettingsGroupSurface(position = pos) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        AdConfidenceChoices(selectedAutoSkipScope) { choice ->
-                                            scope.launch { settingsRepository.hushCast.setAdAutoSkipScope(choice) }
-                                        }
-                                        Text(
-                                            text = stringResource(R.string.confidence_hint),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        settingsGroup(header = "Section types to auto-skip", key = "classes") {
-                            listOf(
-                                "sponsor_ad" to "Sponsors / ads",
-                                "house_promo" to "Show promos",
-                                "membership_pitch" to "Membership pitches",
-                                "boilerplate" to "Intros / outros"
-                            ).forEach { (cls, label) ->
-                                row(key = cls) { pos ->
-                                    val checked = cls in selectedClasses
-                                    SettingsSwitchListItem(
-                                        checked = checked,
-                                        enabled = skippingOn,
-                                        onCheckedChange = {
-                                            val updated = if (checked) selectedClasses - cls else selectedClasses + cls
-                                            scope.launch { settingsRepository.hushCast.setAdAutoSkipClasses(updated) }
-                                        },
-                                        label = label,
-                                        index = pos.index,
-                                        count = pos.count
-                                    )
+                                    AutomaticSkips(settingsRepository)
                                 }
                             }
                         }
