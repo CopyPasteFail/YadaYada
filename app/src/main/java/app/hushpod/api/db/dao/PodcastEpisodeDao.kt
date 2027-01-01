@@ -31,14 +31,22 @@ enum class PodcastEpisodesOrderBy(
     DURATION("e.duration")
 }
 
-enum class PodcastEpisodesFilter(
-    val condition: String
+enum class EpisodePlayback(val condition: String) {
+    UNPLAYED("COALESCE(p.played, 0) = 0 AND COALESCE(p.state, 0) <= 0"),
+    IN_PROGRESS("COALESCE(p.played, 0) = 0 AND COALESCE(p.state, 0) > 0"),
+    PLAYED("COALESCE(p.played, 0) = 1")
+}
+
+data class EpisodeFilters(
+    val playback: Set<EpisodePlayback> = emptySet(),
+    val downloaded: Boolean? = null,
+    val favorite: Boolean? = null,
+    val new: Boolean? = null
 ) {
-    PLAYED("COALESCE(p.played, 0) = 1"),
-    PAUSED("COALESCE(p.played, 0) = 0 AND COALESCE(p.state, 0) > 0"),
-    NEW("e.new = 1"),
-    FAVORITE("EXISTS(SELECT 1 FROM listItem WHERE contentId = e.id AND listId = -2)"),
-    DOWNLOADED("COALESCE(d.state, 0) = ${PodcastEpisodeDownloadState.DOWNLOADED.value}")
+    fun toggle(status: EpisodePlayback): EpisodeFilters {
+        val next = if (status in playback) playback - status else playback + status
+        return copy(playback = if (next.size == EpisodePlayback.entries.size) emptySet() else next)
+    }
 }
 
 @Dao
@@ -51,7 +59,8 @@ interface PodcastEpisodeDao {
         observedEntities = [
             PodcastEpisodeModel::class,
             PodcastEpisodePlayStateModel::class,
-            PodcastEpisodeDownloadModel::class
+            PodcastEpisodeDownloadModel::class,
+            app.hushpod.api.db.model.ListItemModel::class
         ]
     )
     fun queryPaged(query: SupportSQLiteQuery): PagingSource<Int, PodcastEpisodeBundle>
@@ -138,8 +147,7 @@ interface PodcastEpisodeDao {
         searchQuery: String?,
         orderBy: PodcastEpisodesOrderBy,
         order: PodcastEpisodesOrder,
-        filter: Set<PodcastEpisodesFilter>,
-        filterNot: Set<PodcastEpisodesFilter>,
+        filters: EpisodeFilters,
         groupBySeason: Boolean = false,
         seasonOrder: PodcastEpisodesOrder = order
     ): SimpleSQLiteQuery {
@@ -162,8 +170,16 @@ interface PodcastEpisodeDao {
             bindArgs.add(wildcard)
         }
 
-        filter.forEach { builder.append(" AND ${it.condition}") }
-        filterNot.forEach { builder.append(" AND NOT( ${it.condition} )") }
+        // Match any selected playback state, then narrow by the other independent choices.
+        if (filters.playback.isNotEmpty()) {
+            builder.append(filters.playback.joinToString(" OR ", " AND (", ")") { "(${it.condition})" })
+        }
+        fun match(choice: Boolean?, condition: String) {
+            if (choice != null) builder.append(if (choice) " AND ($condition)" else " AND NOT ($condition)")
+        }
+        match(filters.downloaded, "COALESCE(d.state, 0) = ${PodcastEpisodeDownloadState.DOWNLOADED.value}")
+        match(filters.favorite, "EXISTS(SELECT 1 FROM listItem WHERE contentId = e.id AND listId = -2 AND isPodcast = 0)")
+        match(filters.new, "e.new = 1")
 
         if (groupBySeason) {
             builder.append(

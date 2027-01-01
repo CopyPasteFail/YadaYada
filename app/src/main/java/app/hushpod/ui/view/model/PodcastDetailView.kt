@@ -6,12 +6,8 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -32,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -48,14 +43,11 @@ import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.FileDownloadOff
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.SelectAll
@@ -63,13 +55,10 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.QueuePlayNext
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledIconToggleButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -86,18 +75,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -118,7 +104,6 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import app.hushpod.AppActivity
 import app.hushpod.R
-import app.hushpod.api.db.dao.PodcastEpisodesFilter
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeModel
 import app.hushpod.api.db.model.PodcastModel
@@ -131,8 +116,6 @@ import app.hushpod.ui.component.common.BubbleButton
 import app.hushpod.ui.component.common.ButtonLabelWithIconInset
 import app.hushpod.ui.component.common.ExpandableText
 import app.hushpod.ui.component.common.swipeable.SwipeableItem
-import app.hushpod.ui.component.common.swipeable.SwipeableItemActionResult
-import app.hushpod.ui.component.common.swipeable.SwipeableItemActions
 import app.hushpod.ui.component.layout.InfoLayout
 import app.hushpod.ui.component.media.FloatingMediaPlayerBreakpoint
 import app.hushpod.ui.component.media.FloatingMediaPlayerSpacer
@@ -149,7 +132,6 @@ import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.PodcastDetailViewModel
 import coil3.compose.AsyncImagePainter
-import com.materialkolor.ktx.harmonizeWithPrimary
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.blur.BlurRadiusSpec
@@ -280,8 +262,11 @@ fun PodcastDetailView(
         derivedStateOf { vm.lazyListState.firstVisibleItemIndex == 0 }
     }
 
-    val isCollapsed by remember {
-        derivedStateOf { vm.lazyListState.firstVisibleItemIndex > 0 }
+    val collapseOffset = with(androidx.compose.ui.platform.LocalDensity.current) { BACKDROP_SIZE.roundToPx() }
+    val isCollapsed by remember(vm, collapseOffset) {
+        derivedStateOf {
+            vm.lazyListState.firstVisibleItemIndex > 0 || vm.lazyListState.firstVisibleItemScrollOffset >= collapseOffset
+        }
     }
 
     val selectionFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
@@ -599,10 +584,7 @@ fun PodcastDetailView(
                     }
 
                     LazyColumn(
-                        state = if(episodePager.itemCount != 0)
-                            vm.lazyListState
-                        else
-                            rememberLazyListState(),
+                        state = vm.lazyListState,
                         contentPadding = PaddingValues(
                             bottom = inset.calculateBottomPadding()
                         )
@@ -955,114 +937,36 @@ fun LazyListScope.podcastDetailViewEpisodesDestination(
                 Modifier
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .fillMaxWidth(),
-                state = vm.searchFilterOrderBarState
+                state = vm.searchFilterOrderBarState,
+                hasSeasons = hasSeasons
             )
-
-            Row(
-                modifier = Modifier
-                    .graphicsLayer(
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    )
-                    .drawWithContent {
-                        drawContent()
-                        val fadePx = 24.dp.toPx()
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colors = listOf(Color.Black, Color.Transparent),
-                                startX = size.width - fadePx,
-                                endX = size.width
-                            ),
-                            blendMode = BlendMode.DstIn
-                        )
-                    }
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // First when the show has seasons: the 4th chip sat off the right edge.
-                if (hasSeasons) {
-                    val groupBySeason = vm.searchFilterOrderBarState.groupBySeason.value
-                    FilterChip(
-                        selected = groupBySeason,
-                        onClick = { vm.searchFilterOrderBarState.setGroupBySeason(!groupBySeason) },
-                        label = { Text(stringResource(R.string.podcast_group_by_season)) }
-                    )
-                }
-
-                val hidePlayed = PodcastEpisodesFilter.PLAYED in vm.searchFilterOrderBarState.negativeFilter
-                FilterChip(
-                    selected = hidePlayed,
-                    onClick = {
-                        if(hidePlayed) {
-                            vm.searchFilterOrderBarState.negativeFilter.remove(PodcastEpisodesFilter.PLAYED)
-                        } else {
-                            vm.searchFilterOrderBarState.filter.remove(PodcastEpisodesFilter.PLAYED)
-                            vm.searchFilterOrderBarState.negativeFilter.add(PodcastEpisodesFilter.PLAYED)
-                        }
-                    },
-                    label = { Text("Exclude played") }
-                )
-
-                val onlyDownloaded = PodcastEpisodesFilter.DOWNLOADED in vm.searchFilterOrderBarState.filter
-                FilterChip(
-                    selected = onlyDownloaded,
-                    onClick = {
-                        if(onlyDownloaded) {
-                            vm.searchFilterOrderBarState.filter.remove(PodcastEpisodesFilter.DOWNLOADED)
-                        } else {
-                            vm.searchFilterOrderBarState.negativeFilter.remove(PodcastEpisodesFilter.DOWNLOADED)
-                            vm.searchFilterOrderBarState.filter.add(PodcastEpisodesFilter.DOWNLOADED)
-                        }
-                    },
-                    label = { Text("Downloaded") }
-                )
-
-                val inProgress = PodcastEpisodesFilter.PAUSED in vm.searchFilterOrderBarState.filter
-                FilterChip(
-                    selected = inProgress,
-                    onClick = {
-                        if(inProgress) {
-                            vm.searchFilterOrderBarState.filter.remove(PodcastEpisodesFilter.PAUSED)
-                        } else {
-                            vm.searchFilterOrderBarState.negativeFilter.remove(PodcastEpisodesFilter.PAUSED)
-                            vm.searchFilterOrderBarState.filter.add(PodcastEpisodesFilter.PAUSED)
-                        }
-                    },
-                    label = { Text("In progress") }
-                )
-            }
         }
     }
 
     item {
-        val isSearchFilterOrderBarStateDefault by vm.searchFilterOrderBarState.isDefault()
-
-        if(episodePager.itemCount == 0 && episodePager.loadState.isIdle) InfoLayout(
-            modifier = Modifier
-                .heightIn(min = 200.dp)
-                .animateItem(
-    fadeInSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
-    placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-    fadeOutSpec = MaterialTheme.motionScheme.defaultEffectsSpec()
-),
-            icon = when(isSearchFilterOrderBarStateDefault) {
-                true -> Icons.Rounded.Inbox
-                false -> Icons.Rounded.SearchOff
-            },
-            title = {
-                when(isSearchFilterOrderBarStateDefault) {
-                    true -> stringResource(R.string.route_podcast_empty_title)
-                    false -> stringResource(R.string.route_podcast_search_empty_title)
+        if (episodePager.itemCount == 0) {
+            // Reserve the result area during a query change so the list does not jump under the mini player.
+            if (!episodePager.loadState.isIdle) {
+                Spacer(Modifier.height(200.dp))
+                return@item
+            }
+            val state = vm.searchFilterOrderBarState
+            val narrowed = state.hasFilters || state.searchQuery.value.isNotBlank()
+            InfoLayout(
+                modifier = Modifier.heightIn(min = 200.dp),
+                icon = if (narrowed) Icons.Rounded.SearchOff else Icons.Rounded.Inbox,
+                title = {
+                    stringResource(if (narrowed) R.string.route_podcast_search_empty_title else R.string.route_podcast_empty_title)
                 }
-            },
-        ) {
-            Text(
-                text = when(isSearchFilterOrderBarStateDefault) {
-                    true -> stringResource(R.string.route_podcast_empty_text)
-                    false -> stringResource(R.string.route_podcast_search_empty_text)
-                },
-                textAlign = TextAlign.Center
-            )
+            ) {
+                if (narrowed) {
+                    Button(onClick = state::showAllEpisodes) {
+                        Text(stringResource(R.string.episodes_show_all))
+                    }
+                } else {
+                    Text(stringResource(R.string.route_podcast_empty_text), textAlign = TextAlign.Center)
+                }
+            }
         }
     }
 

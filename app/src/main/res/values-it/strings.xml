@@ -53,7 +53,6 @@
     <string name="common_guid">ID (GUID)</string>
     <string name="common_info">Info</string>
     <string name="common_language_code">Codice lingua</string>
-    <string name="common_negative">Negativo</string>
     <string name="common_new_uppercase">NUOVO</string>
     <string name="common_order_by">Ordina per</string>
     <string name="common_playback_speed">Velocità</string>
@@ -79,16 +78,29 @@
     <string name="dialog_delete_confirmation_text">Vuoi davvero eliminare » %1$s «?</string>
     <string name="dialog_edit_list_title">Modifica lista</string>
 
+    <string name="episodes_no">No</string>
+    <string name="episodes_any">Tutti</string>
+    <string name="episodes_sort">Ordina</string>
+    <string name="episodes_search">Cerca episodi</string>
+    <string name="episodes_clear_search">Cancella ricerca</string>
+    <string name="episodes_clear">Azzera</string>
+    <string name="episodes_show_all">Mostra tutti gli episodi</string>
+    <string name="episodes_filter_title">Filtra episodi</string>
+    <string name="episodes_reset">Reimposta</string>
+    <string name="episodes_apply">Applica filtri</string>
+    <string name="episodes_match_any">Uno degli stati selezionati</string>
+    <string name="episodes_either">%1$s o %2$s</string>
+    <string name="episodes_unplayed">Da ascoltare</string>
+    <string name="episodes_in_progress">In corso</string>
+    <string name="episodes_playing">In riproduzione</string>
+    <string name="episodes_download_percent">Download %1$d%%</string>
+    <string name="episodes_processing_percent">Elaborazione %1$d%%</string>
     <string name="filter_downloaded">Scaricati</string>
     <string name="filter_downloaded_inverted">Non scaricati</string>
     <string name="filter_favorite">Preferiti</string>
     <string name="filter_favorite_inverted">Non preferiti</string>
     <string name="filter_new">Nuovi</string>
     <string name="filter_new_inverted">Non nuovi</string>
-    <string name="filter_paused">In pausa</string>
-    <string name="filter_paused_inverted">Non in pausa</string>
-    <string name="filter_played">Riprodotti</string>
-    <string name="filter_played_inverted">Non riprodotti</string>
 
     <string name="form_description">Descrizione</string>
     <string name="form_name">Nome</string>
@@ -156,7 +168,6 @@
     <string name="route_new_episodes_empty_title">Sei aggiornato</string>
     <string name="route_podcast_empty_text">Questo podcast non ha ancora pubblicato episodi. Torna più tardi per nuovi contenuti.</string>
     <string name="route_podcast_empty_title">Nessun episodio</string>
-    <string name="route_podcast_search_empty_text">Prova una ricerca diversa o modifica i filtri.</string>
     <string name="route_podcast_search_empty_title">Nessuna corrispondenza</string>
     <string name="route_podcast_settings">Impostazioni podcast</string>
     <string name="route_restore">Ripristina da backup</string>

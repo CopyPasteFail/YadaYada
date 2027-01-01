@@ -2,10 +2,6 @@ package app.hushpod.ui.dialog.bottomsheet.podcast
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,6 +12,7 @@ import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.HourglassBottom
+import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -23,10 +20,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -36,7 +34,6 @@ import app.hushpod.api.db.dao.PodcastEpisodesOrder
 import app.hushpod.api.db.dao.PodcastEpisodesOrderBy
 import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.component.model.podcast.PodcastSearchFilterOrderBarState
-import kotlinx.coroutines.launch
 
 private enum class OrderByItems(
     val icon: ImageVector,
@@ -49,7 +46,7 @@ private enum class OrderByItems(
         orderBy = PodcastEpisodesOrderBy.DATE
     ),
     TITLE(
-        icon = Icons.Rounded.AccessTime,
+        icon = Icons.Rounded.SortByAlpha,
         label = R.string.orderby_title,
         orderBy = PodcastEpisodesOrderBy.TITLE
     ),
@@ -64,25 +61,23 @@ private enum class OrderByItems(
 @Composable
 fun PodcastOrderBottomSheet(
     state: PodcastSearchFilterOrderBarState,
+    hasSeasons: Boolean,
     onDismiss: () -> Unit
 ) {
-    val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
 
     ModalBottomSheet(
         sheetState = sheetState,
-        onDismissRequest = {
-            scope.launch {
-                sheetState.hide()
-                onDismiss()
-            }
-        }
+        onDismissRequest = onDismiss
     ) {
         SheetOverscroll {
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
         ) {
+            item(key = "sort_by") {
+                Text(stringResource(R.string.common_order_by), style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+            }
             items(OrderByItems.entries.size) {
                 val item = OrderByItems.entries[it]
 
@@ -91,10 +86,7 @@ fun PodcastOrderBottomSheet(
                 SegmentedListItem(
                     checked = isChecked,
                     onCheckedChange = {
-                        state.orderBy.value = when(isChecked) {
-                            true -> PodcastEpisodesOrderBy.DATE
-                            false -> item.orderBy
-                        }
+                        state.orderBy.value = item.orderBy
                     },
 
                     shapes = ListItemDefaults.segmentedShapes(
@@ -153,7 +145,19 @@ fun PodcastOrderBottomSheet(
                 }
             }
 
-            if (state.groupBySeason.value) {
+            if (hasSeasons) {
+                item(key = "group_by_season") {
+                    SegmentedListItem(
+                        checked = state.groupBySeason.value,
+                        onCheckedChange = state::setGroupBySeason,
+                        shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                        trailingContent = { Switch(checked = state.groupBySeason.value, onCheckedChange = null) }
+                    ) {
+                        Text(stringResource(R.string.podcast_group_by_season))
+                    }
+                }
+            }
+            if (hasSeasons && state.groupBySeason.value) {
                 item(key = "season_order") {
                     val seasonOrder = state.effectiveSeasonOrder
                     SegmentedListItem(

@@ -11,6 +11,8 @@ An Android podcast player that finds ads in downloaded episodes and skips them d
 3. Download an episode. Auto-skip jumps past detected ads. Manual skip shows a skip button instead. Use Undo if the player skips something you want to hear.
 4. Tap the shield in the full player and expand the active profile. Choose Original audio, Ads & promos, Tone it down, Family-friendly or Custom. Apply it to this episode, keep it across shows until you change it, or save it for this podcast. Playback speed stays the same.
 
+On a show’s **Episodes** tab, **Search** looks in titles and descriptions. **Filter** matches any selected playback status, then narrows the list by download, favorite and new status. For example, choose **Unplayed** and **In progress** with **Downloaded → Yes** for unfinished episodes you can play offline. **Clear** keeps the search. **Show all episodes** clears both while preserving the sort order. Season grouping is under **Sort**.
+
 **Ads & promos** skips sponsors, show promos and subscription pitches at 65% confidence or higher by default. Intros and outros stay on. All auto-skip profiles share the confidence setting. You can override categories for an individual show. Saved choices take precedence over defaults.
 
 Under **Automatic skips**, move the slider toward **More** to include lower scores or **Fewer** to require higher confidence. Open **Episode preview** to see how much audio would be skipped and which breaks qualify. Release the slider to apply the new minimum across shows. To change only one show’s categories, expand **Categories** and enable **Customize for this show**.

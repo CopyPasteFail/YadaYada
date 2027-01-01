@@ -16,7 +16,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
 import app.hushpod.api.db.AppDatabase
-import app.hushpod.api.db.dao.PodcastEpisodesFilter
+import app.hushpod.api.db.dao.EpisodeFilters
 import app.hushpod.api.db.dao.PodcastEpisodesOrder
 import app.hushpod.api.db.dao.PodcastEpisodesOrderBy
 import app.hushpod.api.db.model.PodcastEpisodeBundle
@@ -41,8 +41,7 @@ private data class QueryBundle(
     val search: String,
     val orderBy: PodcastEpisodesOrderBy,
     val order: PodcastEpisodesOrder,
-    val filter: Set<PodcastEpisodesFilter>,
-    val filterNot: Set<PodcastEpisodesFilter>,
+    val filters: EpisodeFilters,
     val groupBySeason: Boolean,
     val seasonOrder: PodcastEpisodesOrder
 )
@@ -93,8 +92,7 @@ class PodcastDetailViewModel(
                 search = searchFilterOrderBarState.searchQuery.value,
                 orderBy = searchFilterOrderBarState.orderBy.value,
                 order = searchFilterOrderBarState.order.value,
-                filter = searchFilterOrderBarState.filter.toSet(),
-                filterNot = searchFilterOrderBarState.negativeFilter.toSet(),
+                filters = searchFilterOrderBarState.filters,
                 groupBySeason = searchFilterOrderBarState.groupBySeason.value,
                 seasonOrder = searchFilterOrderBarState.effectiveSeasonOrder
             )
@@ -108,8 +106,7 @@ class PodcastDetailViewModel(
                         searchQuery = q.search,
                         orderBy = q.orderBy,
                         order = q.order,
-                        filter = q.filter,
-                        filterNot = q.filterNot,
+                        filters = q.filters,
                         groupBySeason = q.groupBySeason,
                         seasonOrder = q.seasonOrder
                     )
