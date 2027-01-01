@@ -51,6 +51,8 @@ Use a merge commit when landing the PR. This preserves ancestry for the next upd
 
 Prefer the latest compatible stable version for changes. Keep full commit pins on Actions, hashes on external archives and a reviewed lockfile diff for each update. Dependabot checks Gradle, uv and Actions weekly. Keep the nightly OSV scan on main. OSV checks Maven and Python packages. Review native advisories separately, including the bundled sherpa-onnx 2.0.4 AAR, llama.cpp b11671 and the Windows CPU wheel. Verify any change in the archive hashes against the publisher and update the native input checklist only after review.
 
+The [Windows wheel check](.github/workflows/windows-wheel.yml) runs on Mondays at 06:33 UTC and on demand from main. It checks the upstream SHA-256, then tests the candidate on a read-only Windows runner. Only a separate job can propose the two dependency files. GitHub may ask you to approve the PR checks. Review the diff before starting them. The workflow never approves or merges a PR and respects closed proposals for the same version.
+
 Run the commands in [checks.yml](.github/workflows/checks.yml). Kotlin formatting covers Gradle scripts and Kotlin files introduced by this fork, leaving inherited formatting intact. Android Lint covers the app release and engine. clang-tidy uses the pinned NDK and the ARM64 compilation database. The worker uses Ruff and pytest. Its Windows smoke test uses speech synthesized by Windows to verify that the CPU path reaches the classifier. Accuracy needs separate tests on actual podcasts.
 
 For a reviewed dependency update only, regenerate locks with the same variants used by the build.
