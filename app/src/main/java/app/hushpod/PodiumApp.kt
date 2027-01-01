@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.hushpod.scanner.HushStationSharePayload
 import app.hushpod.ui.DeepLink
 import app.hushpod.ui.Main
 import app.hushpod.ui.helper.LocalSettingsRepository
@@ -24,8 +23,6 @@ fun PodiumApp(
     deepLink: DeepLink?,
     pendingOpmlUri: android.net.Uri? = null,
     onConsumePendingOpmlUri: () -> Unit = {},
-    pendingStationImport: HushStationSharePayload? = null,
-    onConsumePendingStationImport: () -> Unit = {}
 ) {
     val view = LocalView.current
     val settingsRepository = LocalSettingsRepository.current
@@ -70,8 +67,6 @@ fun PodiumApp(
                 deepLink = deepLink,
                 pendingOpmlUri = pendingOpmlUri,
                 onConsumePendingOpmlUri = onConsumePendingOpmlUri,
-                pendingStationImport = pendingStationImport,
-                onConsumePendingStationImport = onConsumePendingStationImport
             )
         }
     }

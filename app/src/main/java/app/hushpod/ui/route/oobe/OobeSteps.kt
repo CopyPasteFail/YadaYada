@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package app.hushpod.ui.route.oobe
 
@@ -15,7 +15,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,11 +25,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import app.hushpod.api.apple.ApplePodcastClient
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -41,8 +40,9 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -57,10 +57,8 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemDefaults
@@ -73,9 +71,9 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +91,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -105,6 +104,8 @@ import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.R
 import app.hushpod.ui.component.FilteringQualitySelector
+import app.hushpod.ui.hushcast.AdPolicyChoices
+import app.hushpod.ui.hushcast.FilterChoices
 import app.hushpod.ui.route.settings.pane.FilterWordsSheet
 import app.hushpod.ui.route.settings.pane.FilterWordsSheetKind
 
@@ -659,10 +660,10 @@ private fun levelDescription(level: ProfanityLevel): Int = when (level) {
 @Composable
 internal fun OobeContentFilterStep(
     config: OobeFilterConfig,
+    hasOwnWords: Boolean,
     onConfigChange: (OobeFilterConfig) -> Unit
 ) {
-    val activePreset = remember(config) { OobeFilterPresets.matchingPreset(config) }
-    var showProfanityWords by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -671,146 +672,173 @@ internal fun OobeContentFilterStep(
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text(
-            text = stringResource(R.string.oobe_filters_title),
-            style = MaterialTheme.typography.headlineMediumEmphasized,
-            modifier = Modifier.oobeHeading()
-        )
-        Text(
-            text = stringResource(R.string.oobe_filters_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.oobe_filters_title),
+                style = MaterialTheme.typography.headlineMediumEmphasized,
+                modifier = Modifier.oobeHeading()
+            )
+            Text(
+                text = stringResource(R.string.oobe_mode_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
-        // Quick presets: wrap to a second line on narrow screens or long translations.
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OobeFilterPreset.entries.forEach { preset ->
-                FilterChip(
-                    selected = activePreset == preset,
-                    onClick = { onConfigChange(OobeFilterPresets.configFor(preset, config.muteStyle)) },
-                    label = { Text(stringResource(preset.labelRes)) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.ads_and_promos),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.oobeHeading()
+            )
+            AdPolicyChoices(config.adPolicy) { onConfigChange(config.copy(adPolicy = it)) }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.oobe_word_filtering),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.oobeHeading()
+            )
+            FilterChoices(
+                options = OobeFilterPreset.entries,
+                selected = config.preset,
+                onSelect = { preset ->
+                    expanded = false
+                    onConfigChange(config.copy(filters = preset.filters, muteStyle = preset.muteStyle ?: config.muteStyle))
+                },
+                label = { it.labelRes }
+            )
+            if (config.preset == null) {
+                Text(stringResource(R.string.profile_custom), style = MaterialTheme.typography.bodySmall)
+            }
+            if (config.preset == OobeFilterPreset.OFF && hasOwnWords) {
+                Text(
+                    text = stringResource(R.string.oobe_own_words),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (config.wordMutingEnabled(hasOwnWords)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.oobe_mute_style_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                val options = OobeFilterPresets.muteStyleOptionsFor(config.muteStyle)
+                val selectedOption = options.first { it.mode == config.muteStyle }
+                FilterChoices(
+                    options = options,
+                    selected = selectedOption,
+                    onSelect = { opt -> onConfigChange(config.copy(muteStyle = opt.mode)) },
+                    label = { it.labelRes }
+                )
+                Text(
+                    text = stringResource(selectedOption.descriptionRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Keep the switches reachable while someone turns off profanity to use another filter.
+        if (config.preset != OobeFilterPreset.OFF || expanded) {
+            val state = stringResource(if (expanded) R.string.playback_a11y_expanded else R.string.playback_a11y_collapsed)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { stateDescription = state }
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.oobe_filter_profanity),
+                    text = stringResource(R.string.oobe_customize_words),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(
-                    onClick = { showProfanityWords = true },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Visibility,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.oobe_filter_see_muted))
-                }
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null
+                )
             }
-            FilterChoices(
-                options = ProfanityLevel.entries,
-                selected = config.profanity,
-                onSelect = { level -> onConfigChange(config.copy(profanity = level)) },
-                label = ::levelLabel
-            )
-            Text(
-                text = stringResource(levelDescription(config.profanity)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (expanded) {
+                WordFilterDetails(config.filters) { onConfigChange(config.copy(filters = it)) }
+            }
         }
+    }
+}
 
-        Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            FilterSwitchRow(
-                index = 0,
-                title = stringResource(R.string.oobe_filter_explicit),
-                body = stringResource(R.string.oobe_filter_explicit_body),
-                checked = config.explicit,
-                onCheckedChange = { onConfigChange(config.copy(explicit = it)) }
-            )
-            FilterSwitchRow(
-                index = 1,
-                title = stringResource(R.string.oobe_filter_religious),
-                body = stringResource(R.string.oobe_filter_religious_body),
-                checked = config.religious,
-                onCheckedChange = { onConfigChange(config.copy(religious = it)) }
-            )
-            FilterSwitchRow(
-                index = 2,
-                title = stringResource(R.string.oobe_filter_ads),
-                body = stringResource(R.string.oobe_filter_ads_body),
-                checked = config.sponsorSkipEnabled,
-                onCheckedChange = { onConfigChange(config.copy(sponsorSkipEnabled = it)) }
-            )
-        }
+@Composable
+internal fun WordFilterDetails(filters: FilterSettings, onChange: (FilterSettings) -> Unit) {
+    var showProfanityWords by rememberSaveable { mutableStateOf(false) }
+    val firstGroup = remember { BringIntoViewRequester() }
+    LaunchedEffect(Unit) { firstGroup.bringIntoView() }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = Modifier.bringIntoViewRequester(firstGroup),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                text = stringResource(R.string.oobe_mute_style_title),
+                text = stringResource(R.string.oobe_filter_profanity),
                 style = MaterialTheme.typography.titleMedium
             )
-            val options = OobeFilterPresets.muteStyleOptionsFor(config.muteStyle)
-            val selectedOption = options.first { it.mode == config.muteStyle }
-            FilterChoices(
-                options = options,
-                selected = selectedOption,
-                onSelect = { opt -> onConfigChange(config.copy(muteStyle = opt.mode)) },
-                label = { it.labelRes }
-            )
-            Text(
-                text = stringResource(selectedOption.descriptionRes),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            TextButton(
+                onClick = { showProfanityWords = true },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Visibility,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.oobe_filter_see_muted))
+            }
         }
+        FilterChoices(
+            options = ProfanityLevel.entries,
+            selected = filters.profanity,
+            onSelect = { level -> onChange(filters.copy(profanity = level)) },
+            label = ::levelLabel
+        )
+        Text(
+            text = stringResource(levelDescription(filters.profanity)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        FilterSwitchRow(
+            index = 0,
+            title = stringResource(R.string.oobe_filter_explicit),
+            body = stringResource(R.string.oobe_filter_explicit_body),
+            checked = filters.explicit,
+            onCheckedChange = { onChange(filters.copy(explicit = it)) }
+        )
+        FilterSwitchRow(
+            index = 1,
+            title = stringResource(R.string.oobe_filter_religious),
+            body = stringResource(R.string.oobe_filter_religious_body),
+            checked = filters.religious,
+            onCheckedChange = { onChange(filters.copy(religious = it)) }
+        )
     }
 
     if (showProfanityWords) {
         FilterWordsSheet(
             kind = FilterWordsSheetKind.PROFANITY,
-            filters = FilterSettings(
-                profanity = config.profanity,
-                explicit = config.explicit,
-                religious = config.religious
-            ),
+            filters = filters,
             onDismiss = { showProfanityWords = false }
         )
-    }
-}
-
-@Composable
-private fun <T> FilterChoices(
-    options: List<T>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    label: (T) -> Int
-) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        options.forEach { option ->
-            ToggleButton(
-                checked = option == selected,
-                onCheckedChange = { if (it) onSelect(option) },
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                modifier = Modifier.semantics { role = Role.RadioButton }
-            ) {
-                Text(stringResource(label(option)))
-            }
-        }
     }
 }
 
@@ -826,7 +854,7 @@ private fun FilterSwitchRow(
     SegmentedListItem(
         onClick = { onCheckedChange(!checked) },
         modifier = Modifier.semantics(mergeDescendants = true) { role = Role.Switch },
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = 3),
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = 2),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         content = { Text(title) },
         supportingContent = { Text(body) },
@@ -838,8 +866,10 @@ private fun FilterSwitchRow(
 
 @Composable
 internal fun OobePodcastAndPermissionsStep(
-    selectedShowIds: Set<String>,
-    onToggleShow: (String) -> Unit,
+    directory: ApplePodcastClient,
+    selected: List<SetupShow>,
+    onToggleShow: (SetupShow) -> Unit,
+    enabled: Boolean,
     onImportOpml: () -> Unit,
     notificationsGranted: Boolean,
     onNotificationsResult: (Boolean) -> Unit,
@@ -862,60 +892,7 @@ internal fun OobePodcastAndPermissionsStep(
         onNotificationsResult(granted)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(R.string.oobe_shows_title),
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                    modifier = Modifier.oobeHeading()
-                )
-                Text(
-                    text = stringResource(R.string.oobe_shows_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        item {
-            OutlinedButton(
-                onClick = onImportOpml,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.oobe_import_opml))
-            }
-        }
-
-        item {
-            Text(
-                text = stringResource(R.string.oobe_starter_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.oobeHeading()
-            )
-        }
-
-        itemsIndexed(OobeStarterShows.catalog, key = { _, show -> show.id }) { index, show ->
-            val checked = show.id in selectedShowIds
-            SegmentedListItem(
-                onClick = { onToggleShow(show.id) },
-                modifier = Modifier.semantics(mergeDescendants = true) { role = Role.Checkbox },
-                shapes = ListItemDefaults.segmentedShapes(index = index, count = OobeStarterShows.catalog.size),
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                content = { Text(show.title) },
-                supportingContent = { Text("${show.author} · ${stringResource(show.categoryRes)}") },
-                trailingContent = {
-                    Checkbox(checked = checked, onCheckedChange = null)
-                }
-            )
-        }
-
+    SetupShowPicker(directory, selected, onToggleShow, onImportOpml, enabled) {
         item {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -1070,170 +1047,3 @@ internal fun OobePodcastAndPermissionsStep(
         }
     }
 }
-
-@Composable
-internal fun OobeScannerStep(
-    scannerEnabled: Boolean,
-    onScannerEnabledChange: (Boolean) -> Unit,
-    selectedTemplateIds: Set<String>,
-    pickedShowTitles: List<String> = emptyList(),
-    onToggleTemplate: (String) -> Unit
-) {
-    val db = app.hushpod.ui.helper.LocalDatabase.current
-    val existingSubCount by androidx.compose.runtime.produceState(initialValue = 0, db) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { db.podcastSubscriptions().allSortedByLastUpdate().size }.getOrDefault(0)
-        }
-    }
-    val totalShowsReady = existingSubCount + pickedShowTitles.size
-    val templates = app.hushpod.scanner.StationSelectionEngine.STARTER_TEMPLATES
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(MaterialShapes.Cookie12Sided.toShape())
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.oobeHeading()
-                )
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-                ),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(role = androidx.compose.ui.semantics.Role.Switch) {
-                        onScannerEnabledChange(!scannerEnabled)
-                    }
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_enable_title),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_enable_body),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = scannerEnabled,
-                        onCheckedChange = null
-                    )
-                }
-            }
-        }
-
-        if (scannerEnabled) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_starters_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    val readinessLine = if (totalShowsReady > 0) {
-                        "$totalShowsReady ${if (totalShowsReady == 1) "show" else "shows"} ready for your stations"
-                    } else {
-                        "Pick shows later or start with dynamic all-shows stations"
-                    }
-                    Text(
-                        text = readinessLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            itemsIndexed(templates, key = { _, t -> t.id }) { index, tmpl ->
-                val checked = tmpl.id in selectedTemplateIds
-                val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-                val palette = remember(tmpl.accentColor, isDark) {
-                    app.hushpod.scanner.ScannerPalette.derive(tmpl.accentColor, isDark = isDark)
-                }
-                val iconVec = remember(tmpl.iconId) {
-                    app.hushpod.ui.scanner.ScannerIcons.resolve(tmpl.iconId)
-                }
-                val supportText = if (tmpl.id == "family_carpool" && pickedShowTitles.isNotEmpty()) {
-                    "${tmpl.subtitle} · Includes ${pickedShowTitles.take(3).joinToString(", ")}"
-                } else {
-                    tmpl.subtitle
-                }
-                SegmentedListItem(
-                    selected = checked,
-                    onClick = { onToggleTemplate(tmpl.id) },
-                    shapes = ListItemDefaults.segmentedShapes(index = index, count = templates.size),
-                    leadingContent = {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(palette.container, RoundedCornerShape(12.dp)),
-                            contentAlignment = androidx.compose.ui.Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = iconVec,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    },
-                    content = {
-                        Text(tmpl.name, style = MaterialTheme.typography.titleSmall)
-                    },
-                    supportingContent = {
-                        Text(supportText, style = MaterialTheme.typography.bodySmall)
-                    },
-                    trailingContent = {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = null
-                        )
-                    }
-                )
-            }
-        }
-    }
-}
-

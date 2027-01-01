@@ -1,46 +1,58 @@
 package app.hushpod.ui.component.model.podcast
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.hushpod.R
-import app.hushpod.api.db.dao.PodcastEpisodesFilter
+import app.hushpod.api.db.dao.EpisodeFilters
 import app.hushpod.api.db.dao.PodcastEpisodesOrder
 import app.hushpod.api.db.dao.PodcastEpisodesOrderBy
 import app.hushpod.ui.dialog.bottomsheet.podcast.PodcastFilterBottomSheet
 import app.hushpod.ui.dialog.bottomsheet.podcast.PodcastOrderBottomSheet
-import kotlinx.coroutines.delay
+import app.hushpod.ui.dialog.bottomsheet.podcast.filterSummary
 
 class PodcastSearchFilterOrderBarState(
     isSerial: Boolean = false,
@@ -65,9 +77,16 @@ class PodcastSearchFilterOrderBarState(
         }
 
     val searchQuery = mutableStateOf("")
+    var searching by mutableStateOf(false)
 
-    val filter = mutableStateSetOf<PodcastEpisodesFilter>()
-    val negativeFilter = mutableStateSetOf<PodcastEpisodesFilter>()
+    var filters by mutableStateOf(EpisodeFilters())
+    val hasFilters get() = filters != EpisodeFilters()
+
+    fun showAllEpisodes() {
+        searching = false
+        searchQuery.value = ""
+        filters = EpisodeFilters()
+    }
 
     val orderBy = mutableStateOf(PodcastEpisodesOrderBy.DATE)
     val order = mutableStateOf(defaultOrder)
@@ -99,7 +118,7 @@ class PodcastSearchFilterOrderBarState(
         seasonOrderOverride.value = next
     }
 
-    /** The "Group by season" chip.  After this, the automatic default leaves grouping alone. */
+    /** The "Group by season" setting.  After this, the automatic default leaves grouping alone. */
     fun setGroupBySeason(enabled: Boolean) {
         groupBySeasonChanged = true
         groupBySeason.value = enabled
@@ -132,7 +151,7 @@ class PodcastSearchFilterOrderBarState(
         }
     }
 
-    /** A show with seasons (serial or global group-by-season default): group by season, unless the chip was already used. */
+    /** A show with seasons (serial or global group-by-season default): group by season, unless the user already chose. */
     fun applySeasonGroupingDefault() {
         hasSeasons = true
         val shouldGroup = defaults.groupBySeason || (isSerial && defaults.serialDefaults)
@@ -140,126 +159,119 @@ class PodcastSearchFilterOrderBarState(
         if (!groupBySeasonChanged) groupBySeason.value = shouldGroup
     }
 
-    @Composable
-    fun isDefault(): State<Boolean> {
-        return remember {
-            derivedStateOf {
-                searchQuery.value.isEmpty()
-                        && filter.isEmpty()
-                        && negativeFilter.isEmpty()
-                        && orderBy.value == PodcastEpisodesOrderBy.DATE
-                        && order.value == defaultOrder
-                        && groupBySeason.value == defaultGroupBySeason
-                        && seasonOrderOverride.value == null
-            }
-        }
-    }
-
+    val hasCustomOrder: Boolean
+        get() = orderBy.value != PodcastEpisodesOrderBy.DATE ||
+            order.value != defaultOrder || groupBySeason.value != defaultGroupBySeason ||
+            (groupBySeason.value && seasonOrderOverride.value != null)
 }
 
 @Composable
 fun PodcastSearchFilterOrderBar(
     modifier: Modifier = Modifier,
-    state: PodcastSearchFilterOrderBarState
+    state: PodcastSearchFilterOrderBarState,
+    hasSeasons: Boolean
 ) {
-    val showFilterBottomSheet = remember { mutableStateOf(false) }
-    val showOrderBottomSheet = remember { mutableStateOf(false) }
+    var filtering by remember { mutableStateOf(false) }
+    var sorting by remember { mutableStateOf(false) }
+    var requestFocus by remember { mutableStateOf(false) }
+    var query by state.searchQuery
+    val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    val colors = MaterialTheme.colorScheme
 
-    val textValue = remember { mutableStateOf("") }
-    LaunchedEffect(state.searchQuery.value) {
-        textValue.value = state.searchQuery.value
-    }
-
-    LaunchedEffect(textValue.value) {
-        delay(300)
-        state.searchQuery.value = textValue.value
-    }
-
-    fun updateText() {
-        state.searchQuery.value = textValue.value
-    }
-
-    Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.surface,
-        shape = CircleShape
-    ) {
-        Row(
-            modifier = Modifier.padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    Column(modifier) {
+        Surface(shape = RoundedCornerShape(24.dp), color = colors.surface) {
+            Row(
+                Modifier.fillMaxWidth().padding(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EpisodeAction(Modifier.weight(1f), Icons.Rounded.Search, stringResource(R.string.common_search), state.searching) {
+                    state.searching = true
+                    requestFocus = true
+                }
+                EpisodeAction(Modifier.weight(1f), Icons.Rounded.FilterAlt, stringResource(R.string.common_filter), state.hasFilters) {
+                    focus.clearFocus()
+                    filtering = true
+                }
+                EpisodeAction(Modifier.weight(1f), Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.episodes_sort), state.hasCustomOrder) {
+                    focus.clearFocus()
+                    sorting = true
+                }
+            }
+        }
+        if (state.searching) {
             TextField(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clip(CircleShape),
-
-                leadingIcon = {
-                    Icon(Icons.Rounded.Search, stringResource(R.string.common_search))
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).focusRequester(requester).clip(CircleShape),
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(stringResource(R.string.episodes_search)) },
+                trailingIcon = {
+                    IconButton(onClick = {
+                        query = ""
+                        state.searching = false
+                        focus.clearFocus()
+                    }) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.episodes_clear_search))
+                    }
                 },
-                placeholder = {
-                    Text(stringResource(R.string.common_search))
-                },
-
                 colors = TextFieldDefaults.colors(
                     focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent
+                    unfocusedIndicatorColor = Color.Transparent
                 ),
-
-                value = textValue.value,
-                onValueChange = {
-                    textValue.value = it
-                },
-
                 singleLine = true,
-
-                keyboardOptions = KeyboardOptions(
-                    imeAction = ImeAction.Search
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        updateText()
-                    }
-                )
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() })
             )
-
-            Row {
-                FilledIconToggleButton(
-                    checked = state.filter.isNotEmpty() || state.negativeFilter.isNotEmpty(),
-                    onCheckedChange = {
-                        showFilterBottomSheet.value = true
-                    }
-                ) {
-                    Icon(Icons.Rounded.FilterAlt, stringResource(R.string.common_filter))
+            LaunchedEffect(requestFocus) {
+                if (requestFocus) {
+                    requester.requestFocus()
+                    requestFocus = false
                 }
-
-                FilledIconToggleButton(
-                    checked = state.order.value != state.defaultOrder ||
-                        state.orderBy.value != PodcastEpisodesOrderBy.DATE ||
-                        state.seasonOrderOverride.value != null,
-                    onCheckedChange = {
-                        showOrderBottomSheet.value = true
-                    }
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.common_order_by))
+            }
+        }
+        if (state.hasFilters) {
+            Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = filterSummary(state.filters),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { state.filters = EpisodeFilters() }) {
+                    Text(stringResource(R.string.episodes_clear))
                 }
             }
         }
     }
 
-    if(showFilterBottomSheet.value) PodcastFilterBottomSheet(
-        state = state,
-        onDismiss = {
-            showFilterBottomSheet.value = false
-        }
-    )
+    if (filtering) PodcastFilterBottomSheet(state) { filtering = false }
+    if (sorting) PodcastOrderBottomSheet(state, hasSeasons) { sorting = false }
+}
 
-    if(showOrderBottomSheet.value) PodcastOrderBottomSheet(
-        state = state,
-        onDismiss = {
-            showOrderBottomSheet.value = false
+@Composable
+private fun EpisodeAction(
+    modifier: Modifier,
+    icon: ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.semantics { selected = active },
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = if (active) colors.primary else colors.surface,
+        contentColor = if (active) colors.onPrimary else colors.primary
+    ) {
+        FlowRow(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp),
+            maxItemsInEachRow = if (LocalDensity.current.fontScale > 1.3f) 1 else 2,
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.Center,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
-    )
+    }
 }

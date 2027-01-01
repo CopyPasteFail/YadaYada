@@ -18,9 +18,9 @@ import app.hushpod.automute.storage.toDomain
  * Re-evaluates mute rules across all cached episode word indices in the background
  * using ID-only queries (E15).
  *
- * Since 1.2.0 (Scanner Stage 1), compiles the full union of enabled custom rules +
+ * Compiles enabled custom rules and
  * [BuiltInFilters.ALL_BUILT_IN_RULES] once so every cached episode stores the complete
- * match-once segment set for zero-write station profile switching.
+ * set of matches for switching profiles during playback.
  */
 class RuleReevaluationWorker(
     appContext: Context,

@@ -31,8 +31,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.hushpod.background.PlaybackService
 import app.hushpod.manager.DatabaseManager
-import app.hushpod.scanner.HushStationSharePayload
-import app.hushpod.scanner.StationPortabilityManager
 import app.hushpod.ui.LocalOobeCompleted
 import app.hushpod.ui.LocalStartupDestination
 import app.hushpod.ui.extractDeepLink
@@ -73,7 +71,6 @@ class AppActivity : ComponentActivity() {
     private var pendingPairing by mutableStateOf<PendingWorkerPairing?>(null)
     private var pairingErrorMessage by mutableStateOf<String?>(null)
     private var pendingOpmlUri by mutableStateOf<Uri?>(null)
-    private var pendingStationImport by mutableStateOf<HushStationSharePayload?>(null)
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -100,17 +97,12 @@ class AppActivity : ComponentActivity() {
                 settingsRepository.hushCast.markOobeDoneForUpdatedInstallOnce(
                     isUpdatedInstall() && hasExistingUse()
                 )
-                settingsRepository.scanner.migrateCustomBottomBarOnce()
                 val dest = settingsRepository.appearance.startupDestination.first()
-                val scannerOn = settingsRepository.scanner.scannerEnabled.first()
                 val done = settingsRepository.hushCast.oobeCompleted.first()
-                Triple(dest, scannerOn, done)
+                dest to done
             }
-            startupDestination = parseStartupDestination(
-                raw = loaded?.first,
-                scannerEnabled = loaded?.second ?: true
-            )
-            oobeCompleted = loaded?.third ?: true
+            startupDestination = parseStartupDestination(loaded?.first)
+            oobeCompleted = loaded?.second ?: true
         }
         lifecycleScope.launch {
             // Never keep the splash forever, whatever happens to the settings read.
@@ -155,8 +147,6 @@ class AppActivity : ComponentActivity() {
                     deepLink = deepLink,
                     pendingOpmlUri = pendingOpmlUri,
                     onConsumePendingOpmlUri = { pendingOpmlUri = null },
-                    pendingStationImport = pendingStationImport,
-                    onConsumePendingStationImport = { pendingStationImport = null }
                 )
 
                 pendingPairing?.let { pairing ->
@@ -246,132 +236,11 @@ class AppActivity : ComponentActivity() {
 
     private fun handleShareOrImportIntent(intent: Intent?) {
         if (intent == null) return
-
-        // 1. Direct station deep link: https://hushpod.app/s#<payload> or yadayada://station#<payload>
-        val dataStr = intent.dataString?.trim().orEmpty()
-        if (intent.action == Intent.ACTION_VIEW && StationPortabilityManager.isStationShareUri(dataStr) &&
-            (dataStr.startsWith("http://", ignoreCase = true) ||
-                dataStr.startsWith("https://", ignoreCase = true) ||
-                dataStr.startsWith("yadayada://", ignoreCase = true))
-        ) {
-            intent.data = null
-            lifecycleScope.launch {
-                val decoded = withContext(kotlinx.coroutines.Dispatchers.Default) {
-                    StationPortabilityManager.decodePayload(dataStr)
-                }
-                if (decoded != null) {
-                    pendingStationImport = decoded
-                } else {
-                    android.widget.Toast.makeText(
-                        this@AppActivity,
-                        "Invalid or corrupted station link",
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-            return
-        }
-
-        // 2. Shared text containing a station link
-        if (intent.action == Intent.ACTION_SEND) {
-            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
-            if (sharedText.contains("hushpod.app/s#", ignoreCase = true) ||
-                sharedText.contains("yadayada://station#", ignoreCase = true)
-            ) {
-                val urlToken = sharedText.split(Regex("\\s+")).firstOrNull {
-                    it.contains("hushpod.app/s#", ignoreCase = true) ||
-                        it.contains("yadayada://station#", ignoreCase = true)
-                } ?: sharedText
-                intent.removeExtra(Intent.EXTRA_TEXT)
-                lifecycleScope.launch {
-                    val decoded = withContext(kotlinx.coroutines.Dispatchers.Default) {
-                        StationPortabilityManager.decodePayload(urlToken)
-                    }
-                    if (decoded != null) {
-                        pendingStationImport = decoded
-                    } else {
-                        android.widget.Toast.makeText(
-                            this@AppActivity,
-                            "Invalid or corrupted station link",
-                            android.widget.Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-                return
-            }
-        }
-
-        // 3. File/stream URI (.hushstation.json vs OPML)
         val uri = extractOpmlImportUri(intent) ?: return
         intent.data = null
         intent.removeExtra(Intent.EXTRA_STREAM)
         intent.clipData = null
-
-        lifecycleScope.launch {
-            val fileResult = withContext(Dispatchers.IO) {
-                tryParseStationFileUri(uri)
-            }
-            when (fileResult) {
-                is StationFileParseResult.Success -> pendingStationImport = fileResult.payload
-                is StationFileParseResult.CorruptJson -> {
-                    android.widget.Toast.makeText(
-                        this@AppActivity,
-                        "Could not read station file (corrupt or too large)",
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                }
-                StationFileParseResult.NotStationFile -> pendingOpmlUri = uri
-            }
-        }
-    }
-
-    private sealed interface StationFileParseResult {
-        data class Success(val payload: HushStationSharePayload) : StationFileParseResult
-        data object CorruptJson : StationFileParseResult
-        data object NotStationFile : StationFileParseResult
-    }
-
-    private fun tryParseStationFileUri(uri: Uri): StationFileParseResult {
-        val displayName = runCatching {
-            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        }.getOrNull().orEmpty()
-        val pathHint = (displayName + " " + uri.lastPathSegment.orEmpty()).lowercase()
-        val looksJsonByName = pathHint.contains(".hushstation") || pathHint.endsWith(".json")
-
-        val maxBytes = 512 * 1024
-        var exceededLimit = false
-        val headText = runCatching {
-            contentResolver.openInputStream(uri)?.use { stream ->
-                val buffer = ByteArray(maxBytes + 1)
-                var total = 0
-                while (total < buffer.size) {
-                    val read = stream.read(buffer, total, buffer.size - total)
-                    if (read <= 0) break
-                    total += read
-                }
-                if (total > maxBytes) {
-                    exceededLimit = true
-                    null
-                } else {
-                    String(buffer, 0, total, Charsets.UTF_8)
-                }
-            }
-        }.getOrNull()?.trim().orEmpty()
-
-        if (exceededLimit && looksJsonByName) {
-            return StationFileParseResult.CorruptJson
-        }
-        if (headText.startsWith("{") || (looksJsonByName && headText.isNotEmpty() && !headText.startsWith("<"))) {
-            val decoded = StationPortabilityManager.decodePayload(headText)
-            return if (decoded != null) {
-                StationFileParseResult.Success(decoded)
-            } else {
-                StationFileParseResult.CorruptJson
-            }
-        }
-        return if (looksJsonByName) StationFileParseResult.CorruptJson else StationFileParseResult.NotStationFile
+        pendingOpmlUri = uri
     }
 
     private fun handleWorkerPairingIntent(intent: Intent?) {

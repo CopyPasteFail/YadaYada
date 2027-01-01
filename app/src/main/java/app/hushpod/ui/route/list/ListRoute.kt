@@ -115,15 +115,12 @@ fun ListRoute(
         },
         topBar = {
             val settingsRepo = app.hushpod.ui.helper.LocalSettingsRepository.current
-            val scannerEnabled by settingsRepo.scanner.scannerEnabled.collectAsState(initial = true)
-            val showPlaylistsOnScanner by settingsRepo.scanner.showPlaylistsOnScanner.collectAsState(initial = true)
             val startupDest = settingsRepo.appearance.startupDestination.collectAsState("HOME")
             val isStartup = startupDest.value == "LIST:$listId"
             val context = androidx.compose.ui.platform.LocalContext.current
             val playerVm = androidx.lifecycle.viewmodel.compose.viewModel<app.hushpod.ui.vm.MediaPlayerViewModel>()
             var showOverflowMenu by remember { mutableStateOf(false) }
 
-            val onScannerActive = scannerEnabled && showPlaylistsOnScanner && list.value?.showOnScanner == true
 
             TopAppBar(
                 scrollBehavior = scrollBehavior,
@@ -141,10 +138,10 @@ fun ListRoute(
                     )
                 },
                 subtitle = {
-                    if (items.itemCount > 0 || onScannerActive) {
+                    if (items.itemCount > 0) {
                         val countLabel = "${items.itemCount} ${if (items.itemCount == 1) "item" else "items"}"
                         Text(
-                            text = if (onScannerActive) "$countLabel · On Scanner" else countLabel,
+                            text = countLabel,
                             maxLines = 1
                         )
                     }
@@ -155,17 +152,7 @@ fun ListRoute(
                             icon = Icons.Rounded.PlayArrow,
                             contentDescription = "Play all"
                         ) {
-                            if (scannerEnabled) {
                                 playerVm.tuneSource("list:$listId", autoPlay = true)
-                            } else {
-                                val episodes = items.itemSnapshotList.items
-                                    .filter { it.episode != null }
-                                    .map { it.toPodcastEpisodeBundle() }
-                                if(episodes.isNotEmpty()) {
-                                    playerVm.play(context, episodes.first())
-                                    episodes.drop(1).forEach { playerVm.enqueue(context, it) }
-                                }
-                            }
                         }
                     }
                     Box {
@@ -188,22 +175,6 @@ fun ListRoute(
                                             .forEach {
                                                 playerVm.enqueue(context, it.toPodcastEpisodeBundle())
                                             }
-                                    }
-                                )
-                            }
-                            if (scannerEnabled) {
-                                val shownOnDial = list.value?.showOnScanner == true
-                                DropdownMenuItem(
-                                    text = { Text(if (shownOnDial) "Hide from Scanner" else "Show on Scanner") },
-                                    leadingIcon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        scope.launch {
-                                            db.lists().setShowOnScanner(listId, !shownOnDial)
-                                            snackbarHostState.showSnackbar(
-                                                if (!shownOnDial) "Added to Scanner dial" else "Removed from Scanner dial"
-                                            )
-                                        }
                                     }
                                 )
                             }
@@ -241,15 +212,6 @@ fun ListRoute(
                                     onClick = {
                                         showOverflowMenu = false
                                         vm.showDeleteDialog.value = true
-                                    }
-                                )
-                            } else if (scannerEnabled && list.value != null) {
-                                DropdownMenuItem(
-                                    text = { Text("Scanner appearance…") },
-                                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        vm.listEditBottomSheetState.show(listId)
                                     }
                                 )
                             }

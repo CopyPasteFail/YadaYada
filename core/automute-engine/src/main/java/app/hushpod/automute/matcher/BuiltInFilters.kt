@@ -17,7 +17,7 @@ enum class ProfanityLevel {
     }
 }
 
-/** What the built-in filters mute (the global settings, or one podcast's / station's profile). */
+/** What the built-in filters mute (the active playback profile). */
 data class FilterSettings(
     val profanity: ProfanityLevel = ProfanityLevel.OFF,
     val explicit: Boolean = false,
@@ -29,9 +29,9 @@ data class FilterSettings(
  * content, and religious exclamations. They replace the presets older versions copied into the
  * word list; the user's own words stay in the database as before.
  *
- * Since 1.2.0 (Scanner Stage 1), episodes are matched ONCE against [ALL_STRICT_SETTINGS] plus
+ * Episodes are matched once against [ALL_STRICT_SETTINGS] plus
  * custom user rules, and [isRuleActiveFor] filters the stored `mute_segments` in memory at playback
- * time according to the active 4-tier audio policy (zero DB writes on station switch).
+ * time according to the active playback profile.
  */
 object BuiltInFilters {
     const val CATEGORY_PROFANITY = "Profanity"

@@ -45,8 +45,6 @@ import app.hushpod.ui.route.licenses.LicensesRoute
 import app.hushpod.ui.route.list.ListRoute
 import app.hushpod.ui.route.oobe.OobeRoute
 import app.hushpod.ui.route.settings.SettingsRoute
-import app.hushpod.ui.route.settings.pane.SettingsScannerKey
-import app.hushpod.ui.scanner.ScannerRoute
 import kotlinx.serialization.Serializable
 
 // Routes
@@ -58,8 +56,6 @@ open class PodiumNavKey(
 
 @Serializable
 data object Home : PodiumNavKey()
-@Serializable
-data object Scanner : PodiumNavKey(showMediaPlayer = false)
 @Serializable
 data object Discover : PodiumNavKey()
 @Serializable
@@ -203,22 +199,6 @@ fun Navigation(
                         onClickDiscover = { backStack.add(Discover) },
                         onClickSearch = { backStack.add(Search) },
 
-                        onClickPodcast = onClickPodcast,
-                        onClickEpisode = onClickEpisode
-                    )
-                }
-
-                is Scanner -> NavEntry(key) {
-                    ScannerRoute(
-                        onOpenScannerSettings = {
-                            // Open the pane straight over the Scanner tab. Pushing the Settings list underneath
-                            // made Back land on Settings instead of returning to the Scanner.
-                            onOpenPane(DetailPaneKey.SettingsKey(SettingsScannerKey()))
-                        },
-                        onTurnedOffNavigateHome = {
-                            backStack.clear()
-                            backStack.add(Home)
-                        },
                         onClickPodcast = onClickPodcast,
                         onClickEpisode = onClickEpisode
                     )

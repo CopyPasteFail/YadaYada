@@ -84,6 +84,7 @@ import app.hushpod.ui.component.settings.formatSettingsPlaybackSpeed
 import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.hushcast.adPolicyLabel
 import app.hushpod.ui.vm.PodcastSettingsViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -370,6 +371,7 @@ fun PodcastSettingsView(
                     val podcastWordMuting by remember(podcast.origin) {
                         settingsRepository.hushCast.podcastWordMuting(podcast.origin)
                     }.collectAsState(initial = null)
+                    val context = androidx.compose.ui.platform.LocalContext.current
                     val globalWordMuting by settingsRepository.hushCast.wordMutingEnabled.collectAsState(initial = true)
 
                     SettingsControlRow(
@@ -387,6 +389,7 @@ fun PodcastSettingsView(
                             isSelected = { podcastWordMuting == it },
                             onSelect = { value ->
                                 scope.launch {
+                                    app.hushpod.automute.engine.HushCastPrefs.setPodcastFilters(context, podcast.origin, null)
                                     settingsRepository.hushCast.setPodcastWordMuting(podcast.origin, value)
                                 }
                             }
@@ -410,15 +413,15 @@ fun PodcastSettingsView(
                     SettingsControlRow(
                         position = pos,
                         icon = Icons.Rounded.FastForward,
-                        label = "Sponsor skipping",
-                        description = "Choose how Yada Yada handles sponsor segments in this podcast"
+                        label = stringResource(R.string.ads_and_promos),
+                        description = "Choose how Yada Yada handles ads and promos in this podcast"
                     ) {
                         ChoiceChips(
                             options = listOf<Pair<AdPolicyMode?, String>>(
-                                null to "Default (${adPolicyLabel(globalPolicy)})",
-                                AdPolicyMode.AUTO_SKIP to adPolicyLabel(AdPolicyMode.AUTO_SKIP),
-                                AdPolicyMode.MARK_ONLY to adPolicyLabel(AdPolicyMode.MARK_ONLY),
-                                AdPolicyMode.OFF to adPolicyLabel(AdPolicyMode.OFF)
+                                null to "Default (${stringResource(adPolicyLabel(globalPolicy))})",
+                                AdPolicyMode.AUTO_SKIP to stringResource(adPolicyLabel(AdPolicyMode.AUTO_SKIP)),
+                                AdPolicyMode.MARK_ONLY to stringResource(adPolicyLabel(AdPolicyMode.MARK_ONLY)),
+                                AdPolicyMode.OFF to stringResource(adPolicyLabel(AdPolicyMode.OFF))
                             ),
                             isSelected = { overridePolicy == it },
                             onSelect = { mode ->
@@ -462,29 +465,11 @@ fun PodcastSettingsView(
                 }
             }
 
-            settingsGroup(header = "Scanner stations", key = "scanner") {
-                row { pos ->
-                    val currentOverride = podcast.showTypeOverrideEnum()
-                    SettingsControlRow(
-                        position = pos,
-                        icon = Icons.Rounded.Radio,
-                        label = "Show type",
-                        description = "Controls how Scanner picks episodes from this podcast"
-                    ) {
-                        ChoiceChips(
-                            options = app.hushpod.api.db.model.PodcastShowTypeOverride.entries.map { it to it.label },
-                            isSelected = { currentOverride == it },
-                            onSelect = { chosen ->
-                                vm.setShowTypeOverride(db, podcast, chosen.dbValue)
-                            }
-                        )
-                    }
-                }
-
+            settingsGroup(header = "Privacy", key = "privacy") {
                 row { pos ->
                     val autoDetectedPrivate = remember(podcast.origin, podcast.feedUrl) {
-                        app.hushpod.scanner.StationPortabilityManager.isPrivateFeedUrl(podcast.fetchFeedUrl()) ||
-                            app.hushpod.scanner.StationPortabilityManager.isPrivateFeedUrl(podcast.origin)
+                        app.hushpod.backup.FeedPrivacy.isPrivateFeedUrl(podcast.fetchFeedUrl()) ||
+                            app.hushpod.backup.FeedPrivacy.isPrivateFeedUrl(podcast.origin)
                     }
                     SettingsSwitchListItem(
                         checked = podcast.isPrivateFeed || autoDetectedPrivate,
@@ -497,9 +482,9 @@ fun PodcastSettingsView(
                         },
                         label = "Private / member feed",
                         description = if (autoDetectedPrivate) {
-                            "Private token detected in feed URL — automatically excluded when sharing stations"
+                            "This feed URL contains credentials and is excluded from backup and export"
                         } else {
-                            "Exclude this feed URL whenever you share a Scanner station link or file"
+                            "Keep this feed out of backups, OPML exports and desktop processing"
                         },
                         index = pos.index,
                         count = pos.count
@@ -508,13 +493,6 @@ fun PodcastSettingsView(
             }
         }
     }
-}
-
-/** Same names as the Yada Yada settings' sponsor-skipping choices. */
-private fun adPolicyLabel(mode: AdPolicyMode): String = when (mode) {
-    AdPolicyMode.AUTO_SKIP -> "Auto-skip"
-    AdPolicyMode.MARK_ONLY -> "Mark only"
-    AdPolicyMode.OFF -> "Off"
 }
 
 /**

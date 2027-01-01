@@ -10,12 +10,14 @@ import android.net.NetworkCapabilities
 import android.os.StatFs
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -58,17 +60,21 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import app.hushpod.automute.desktop.DesktopWorkerClient
 import app.hushpod.automute.desktop.DesktopWorkerDiscovery
+import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.engine.DeviceCapability
 import app.hushpod.automute.engine.HushCastPrefs
 import app.hushpod.automute.engine.ModelManager
 import app.hushpod.automute.engine.WhisperModelTier
+import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.worker.ModelDownloadWorker
 import app.hushpod.automute.worker.RuleReevaluationWorker
 import app.hushpod.R
 import app.hushpod.background.HushCastEngineBridge
+import androidx.compose.runtime.DisposableEffect
+import app.hushpod.api.apple.ApplePodcastClient
 import app.hushpod.manager.PodcastManager
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
@@ -169,16 +175,17 @@ fun OobeRoute(
         )
     }
 
-    // Filters: start from what the user has now (a new install: everything off).
+    // Replaying setup should preserve existing settings.
     var filterConfig by rememberSaveable(stateSaver = OobeFilterConfigSaver) {
         mutableStateOf<OobeFilterConfig?>(null)
     }
     var savedFilterConfig by rememberSaveable(stateSaver = OobeFilterConfigSaver) {
         mutableStateOf<OobeFilterConfig?>(null)
     }
+    var hasOwnWords by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (savedFilterConfig == null) {
-            val current = OobeFilterPresets.fromCurrent(
+            val current = OobeFilterConfig(
                 filters = HushCastPrefs.getFilterSettings(context),
                 muteStyle = settingsRepository.hushCast.muteActionMode.first(),
                 adPolicy = settingsRepository.hushCast.adPolicyMode.first()
@@ -186,23 +193,12 @@ fun OobeRoute(
             savedFilterConfig = current
             if (filterConfig == null) filterConfig = current
         }
+        hasOwnWords = AutoMuteDatabase.getInstance(context).dao().getEnabledRules().isNotEmpty()
     }
 
-    // Starter shows & permissions
-    var selectedShowIds by rememberSaveable(stateSaver = StringSetSaver) {
-        mutableStateOf(setOf())
-    }
-    var scannerEnabledChoice by rememberSaveable { mutableStateOf(true) }
-    var scannerEnabledLoaded by rememberSaveable { mutableStateOf(false) }
-    var selectedStarterStationIds by rememberSaveable(stateSaver = StringSetSaver) {
-        mutableStateOf(setOf("morning_commute"))
-    }
-    LaunchedEffect(Unit) {
-        if (!scannerEnabledLoaded) {
-            scannerEnabledChoice = settingsRepository.scanner.scannerEnabled.first()
-            scannerEnabledLoaded = true
-        }
-    }
+    val directory = remember { ApplePodcastClient() }
+    DisposableEffect(directory) { onDispose { directory.httpClient.close() } }
+    var selectedShows by rememberSaveable { mutableStateOf<List<SetupShow>>(emptyList()) }
     var analyzeOnlyWhileCharging by rememberSaveable {
         mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context))
     }
@@ -230,15 +226,10 @@ fun OobeRoute(
         val saved = savedFilterConfig ?: return
         if (edited == saved) return
 
-        val filtersChanged = edited.profanity != saved.profanity ||
-            edited.explicit != saved.explicit ||
-            edited.religious != saved.religious
+        val filtersChanged = edited.filters != saved.filters
         if (filtersChanged) {
-            HushCastPrefs.setFilterSettings(context, OobeFilterPresets.toFilterSettings(edited))
-            val hasOwnWords = withContext(Dispatchers.IO) {
-                AutoMuteDatabase.getInstance(context).dao().getAllRules().any { it.enabled }
-            }
-            val mutingOn = OobeFilterPresets.wordMutingEnabled(edited, hasOwnWords)
+            HushCastPrefs.setFilterSettings(context, edited.filters)
+            val mutingOn = edited.wordMutingEnabled(hasOwnWords)
             settingsRepository.hushCast.setWordMutingEnabled(mutingOn)
             HushCastEngineBridge.wordMutingEnabled = mutingOn
         }
@@ -246,13 +237,9 @@ fun OobeRoute(
             settingsRepository.hushCast.setMuteActionMode(edited.muteStyle)
             HushCastEngineBridge.defaultActionMode = edited.muteStyle
         }
-        if (edited.sponsorSkipEnabled != saved.sponsorSkipEnabled) {
-            val policy = OobeFilterPresets.adPolicyFor(
-                sponsorSkipEnabled = edited.sponsorSkipEnabled,
-                current = settingsRepository.hushCast.adPolicyMode.first()
-            )
-            settingsRepository.hushCast.setAdPolicyMode(policy)
-            HushCastEngineBridge.defaultAdPolicy = policy
+        if (edited.adPolicy != saved.adPolicy) {
+            settingsRepository.hushCast.setAdPolicyMode(edited.adPolicy)
+            HushCastEngineBridge.defaultAdPolicy = edited.adPolicy
         }
         if (filtersChanged) {
             // Re-match stored transcripts with the new filters, as Settings does.
@@ -261,67 +248,21 @@ fun OobeRoute(
         savedFilterConfig = edited
     }
 
-    /** Skip: keeps whatever was already saved (including Step 4 show picks & filter config), and lets a running download finish. */
-    fun skipOobe() {
+    fun finishOobe(skip: Boolean = false) {
         if (finishing) return
         finishing = true
         scope.launch {
             runCatching { persistFilterChanges() }
-            if (selectedShowIds.isNotEmpty()) {
-                val shows = OobeStarterShows.selectedShows(selectedShowIds)
-                val manager = PodcastManager(db)
-                withContext(Dispatchers.IO) {
-                    shows.forEach { show -> runCatching { manager.addPodcast(show.feedUrl, null) } }
-                }
-            }
-            settingsRepository.hushCast.setOobeCompleted(true)
-            finishing = false
-            onComplete()
-        }
-    }
-
-    fun finishOobe() {
-        if (finishing) return
-        finishing = true
-        scope.launch {
-            runCatching { persistFilterChanges() }
-            if (selectedShowIds.isNotEmpty()) {
-                val shows = OobeStarterShows.selectedShows(selectedShowIds)
+            if (selectedShows.isNotEmpty()) {
                 val manager = PodcastManager(db)
                 val failed = withContext(Dispatchers.IO) {
-                    shows.count { show -> runCatching { manager.addPodcast(show.feedUrl, null) }.isFailure }
+                    addSelectedShows(selectedShows, directory.lookup::getRssFeedUrl) { manager.addPodcast(it, null) }
                 }
-                if (failed > 0) {
+                if (failed.isNotEmpty() && !skip) {
+                    selectedShows = failed
+                    finishing = false
                     Toast.makeText(context, R.string.oobe_shows_add_failed, Toast.LENGTH_LONG).show()
-                }
-            }
-            settingsRepository.scanner.setScannerEnabled(scannerEnabledChoice)
-            if (scannerEnabledChoice && selectedStarterStationIds.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
-                        val pods = db.podcasts().allSync().filter { it.origin in subOrigins }
-                        val epMap = HashMap<String, List<app.hushpod.api.db.model.PodcastEpisodeBundle>>(pods.size)
-                        for (p in pods) {
-                            epMap[p.origin] = db.podcastEpisodes().get(p.origin, limit = 30, offset = 0)
-                        }
-                        fun canonicalName(raw: String): String =
-                            raw.trim().lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
-                        val existingStations = db.stations().getActiveStationsSync()
-                        val existingNames = existingStations.mapTo(HashSet()) { canonicalName(it.station.name) }
-                        val existingIds = existingStations.mapTo(HashSet()) { it.station.id }
-                        var nextOrder = db.stations().nextSortOrder()
-                        for (tmpl in app.hushpod.scanner.StationSelectionEngine.STARTER_TEMPLATES) {
-                            if (tmpl.id !in selectedStarterStationIds) continue
-                            val cname = canonicalName(tmpl.name)
-                            if (cname in existingNames || tmpl.id in existingIds) continue
-                            val (station, stationShows) = tmpl.build(pods, epMap, nextOrder++)
-                            if (canonicalName(station.name) in existingNames) continue
-                            db.stations().saveStationWithShows(station, stationShows)
-                            existingNames += canonicalName(station.name)
-                            existingIds += station.id
-                        }
-                    }
+                    return@launch
                 }
             }
             settingsRepository.hushCast.setOobeCompleted(true)
@@ -367,6 +308,7 @@ fun OobeRoute(
         }
     }
 
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val prevStep = OobeStepNavigator.previousStep(currentStep, selectedAiMode)
     BackHandler(enabled = !finishing && prevStep != null) {
         prevStep?.let { currentStep = it }
@@ -411,7 +353,7 @@ fun OobeRoute(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(
-                        onClick = { skipOobe() },
+                        onClick = { finishOobe(skip = true) },
                         enabled = !finishing
                     ) {
                         Text(stringResource(R.string.oobe_skip))
@@ -437,7 +379,7 @@ fun OobeRoute(
                 ) {
                     if (prevStep != null) {
                         TextButton(
-                            onClick = { currentStep = prevStep },
+                            onClick = { backDispatcher?.onBackPressed() ?: run { currentStep = prevStep } },
                             enabled = !finishing
                         ) {
                             Text(stringResource(R.string.oobe_back))
@@ -481,6 +423,7 @@ fun OobeRoute(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             AnimatedContent(
                 targetState = currentStep,
@@ -660,18 +603,16 @@ fun OobeRoute(
                     )
 
                     OobeStep.CONTENT_FILTERS -> OobeContentFilterStep(
-                        config = filterConfig ?: OobeFilterConfig(
-                            profanity = ProfanityLevel.OFF,
-                            muteStyle = MuteActionMode.HARD_SILENCE
-                        ),
+                        config = filterConfig ?: OobeFilterConfig(),
+                        hasOwnWords = hasOwnWords,
                         onConfigChange = { filterConfig = it }
                     )
 
                     OobeStep.PODCAST_AND_PERMISSIONS -> OobePodcastAndPermissionsStep(
-                        selectedShowIds = selectedShowIds,
-                        onToggleShow = { id ->
-                            selectedShowIds = OobeStarterShows.toggleSelection(selectedShowIds, id)
-                        },
+                        directory = directory,
+                        selected = selectedShows,
+                        onToggleShow = { selectedShows = selectedShows.toggle(it) },
+                        enabled = !finishing,
                         onImportOpml = onImportOpml,
                         notificationsGranted = notificationsGranted,
                         onNotificationsResult = { granted ->
@@ -686,23 +627,6 @@ fun OobeRoute(
                         onAnalyzeOnlyWhileChargingChange = { enabled ->
                             analyzeOnlyWhileCharging = enabled
                             HushCastPrefs.setAnalyzeOnlyWhileCharging(context, enabled)
-                        }
-                    )
-
-
-                    OobeStep.SCANNER -> OobeScannerStep(
-                        scannerEnabled = scannerEnabledChoice,
-                        onScannerEnabledChange = { enabled ->
-                            scannerEnabledChoice = enabled
-                        },
-                        selectedTemplateIds = selectedStarterStationIds,
-                        pickedShowTitles = OobeStarterShows.selectedShows(selectedShowIds).map { it.title },
-                        onToggleTemplate = { id ->
-                            selectedStarterStationIds = if (id in selectedStarterStationIds) {
-                                selectedStarterStationIds - id
-                            } else {
-                                selectedStarterStationIds + id
-                            }
                         }
                     )
                 }
@@ -734,10 +658,10 @@ private val OobeFilterConfigSaver: Saver<OobeFilterConfig?, Any> = listSaver(
             emptyList()
         } else {
             listOf(
-                cfg.profanity.name,
-                cfg.explicit.toString(),
-                cfg.religious.toString(),
-                cfg.sponsorSkipEnabled.toString(),
+                cfg.filters.profanity.name,
+                cfg.filters.explicit.toString(),
+                cfg.filters.religious.toString(),
+                cfg.adPolicy.name,
                 cfg.muteStyle.name
             )
         }
@@ -747,23 +671,21 @@ private val OobeFilterConfigSaver: Saver<OobeFilterConfig?, Any> = listSaver(
             null
         } else {
             val profanity = runCatching { ProfanityLevel.valueOf(saved[0]) }.getOrNull()
+            val adPolicy = AdPolicyMode.entries.find { it.name == saved[3] }
             val muteStyle = runCatching { MuteActionMode.valueOf(saved[4]) }.getOrNull()
-            if (profanity == null || muteStyle == null) {
+            if (profanity == null || adPolicy == null || muteStyle == null) {
                 null
             } else {
                 OobeFilterConfig(
-                    profanity = profanity,
-                    explicit = saved[1].toBooleanStrictOrNull() ?: false,
-                    religious = saved[2].toBooleanStrictOrNull() ?: false,
-                    sponsorSkipEnabled = saved[3].toBooleanStrictOrNull() ?: true,
+                    filters = FilterSettings(
+                        profanity = profanity,
+                        explicit = saved[1].toBooleanStrictOrNull() ?: false,
+                        religious = saved[2].toBooleanStrictOrNull() ?: false
+                    ),
+                    adPolicy = adPolicy,
                     muteStyle = muteStyle
                 )
             }
         }
     }
-)
-
-private val StringSetSaver = listSaver<Set<String>, String>(
-    save = { it.toList() },
-    restore = { it.toSet() }
 )

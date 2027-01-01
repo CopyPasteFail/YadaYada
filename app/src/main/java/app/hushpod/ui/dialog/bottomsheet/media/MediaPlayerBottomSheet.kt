@@ -53,7 +53,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.outlined.Shield
@@ -82,7 +81,6 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Subtitles
@@ -258,7 +256,7 @@ fun MediaPlayerBottomSheet(
     val adjustRemainingForSpeed = remainingTimeDisplay != app.hushpod.RemainingTimeDisplayMode.RAW
     val setupCompleted by settingsRepository.hushCast.setupCompleted.collectAsStateWithLifecycle(initialValue = false)
     val devMode by settingsRepository.hushCast.devMode.collectAsStateWithLifecycle(initialValue = false)
-    val wordMutingGlobal by settingsRepository.hushCast.wordMutingEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val policy by HushCastEngineBridge.resolvedAudioPolicyFlow.collectAsStateWithLifecycle()
     val adPolicyGlobal by settingsRepository.hushCast.adPolicyMode.collectAsStateWithLifecycle(initialValue = AdPolicyMode.AUTO_SKIP)
     val blurBackground by settingsRepository.appearance.playerBlurBackground.collectAsStateWithLifecycle(initialValue = false)
     val blurSheets by settingsRepository.appearance.playerBlurSheets.collectAsStateWithLifecycle(initialValue = true)
@@ -286,7 +284,7 @@ fun MediaPlayerBottomSheet(
         if (origin.isNullOrBlank()) kotlinx.coroutines.flow.flowOf(null)
         else AutoMuteDatabase.getInstance(context).dao().observePodcastAdPolicy(origin)
     }.collectAsStateWithLifecycle(initialValue = null)
-    val effectiveAdPolicy = remember(podcastAdPolicyEntity?.policyMode, adPolicyGlobal) {
+    val effectiveAdPolicy = policy?.takeIf { it.episodeId == episodeId }?.adPolicy ?: remember(podcastAdPolicyEntity?.policyMode, adPolicyGlobal) {
         podcastAdPolicyEntity?.policyMode?.let { runCatching { AdPolicyMode.valueOf(it) }.getOrNull() }
             ?: adPolicyGlobal
     }
@@ -300,7 +298,7 @@ fun MediaPlayerBottomSheet(
             ?: ReadinessBadge.NOT_PROCESSED
     }
     val isProcessed = shieldBadge == ReadinessBadge.READY || shieldBadge == ReadinessBadge.WORD_MUTE_READY
-    val protectionActive = wordMutingGlobal || adPolicyGlobal == AdPolicyMode.AUTO_SKIP
+    val protectionActive = policy?.takeIf { it.episodeId == episodeId }?.isAnyProtectionActive == true
 
     // S5: File.exists() runs off the main thread.
     val isDownloaded by androidx.compose.runtime.produceState(
@@ -384,81 +382,23 @@ fun MediaPlayerBottomSheet(
     var showSleepTimerBottomSheet by remember { mutableStateOf(false) }
     var showSpeedBottomSheet by remember { mutableStateOf(false) }
     var showQueueBottomSheet by remember { mutableStateOf(false) }
-    var editingStationFromPlayer by remember { mutableStateOf<app.hushpod.api.db.model.StationWithDetails?>(null) }
-    var sharingStationFromPlayer by remember { mutableStateOf<app.hushpod.api.db.model.StationWithDetails?>(null) }
-    var dismissedStationUndo by remember { mutableStateOf<app.hushpod.scanner.SkipResult?>(null) }
+    var playlistSkipUndo by remember { mutableStateOf<app.hushpod.playback.SkipResult?>(null) }
     var showNotDownloadedDialog by remember { mutableStateOf(false) }
 
-    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsStateWithLifecycle(initialValue = true)
-    val showPlaylistsOnScanner by settingsRepository.scanner.showPlaylistsOnScanner.collectAsStateWithLifecycle(initialValue = true)
-    val scannerSfxEnabled by settingsRepository.scanner.sfxEnabled.collectAsStateWithLifecycle(initialValue = true)
-    val scannerHapticsEnabled by settingsRepository.scanner.hapticsEnabled.collectAsStateWithLifecycle(initialValue = true)
-    val scannerLoopAround by settingsRepository.scanner.loopAroundEnabled.collectAsStateWithLifecycle(initialValue = true)
     val activeSourceRaw by app.hushpod.background.PlaybackStatePrefs.activeSourceFlow.collectAsStateWithLifecycle()
     val activeSource = remember(activeSourceRaw) { app.hushpod.background.PlaybackStatePrefs.parseSource(activeSourceRaw) }
     val waitingFilteringEpId by HushCastEngineBridge.waitingForFilteringEpisodeId.collectAsStateWithLifecycle()
     val waitingFilteringError by HushCastEngineBridge.waitingForFilteringErrorFlow.collectAsStateWithLifecycle()
     val isCheckingCleanAudio = !waitingFilteringEpId.isNullOrBlank() && waitingFilteringEpId == episodeId && waitingFilteringError.isNullOrBlank()
-    val scannerStations by remember(appDb, scannerEnabled) {
-        if (scannerEnabled) appDb.stations().observeActiveStations()
-        else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val scannerPlaylists by remember(appDb, scannerEnabled, showPlaylistsOnScanner) {
-        if (scannerEnabled && showPlaylistsOnScanner) appDb.lists().observeScannerLists()
-        else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
-    val activeStationDetails = remember(activeSource, scannerStations) {
-        (activeSource as? app.hushpod.background.ActivePlaybackSource.Station)?.let { st ->
-            scannerStations.firstOrNull { it.station.id == st.stationId }
-        }
-    }
-    // A playing playlist that isn't shown on the Scanner is still named and skippable here (it was labelled
-    // "Up Next" and lost Skip episode).
-    val activePlaylistId = (activeSource as? app.hushpod.background.ActivePlaybackSource.Playlist)?.listId
-    val playingPlaylist by remember(appDb, activePlaylistId) {
-        app.hushpod.ui.component.media.observePlayingPlaylist(appDb, activePlaylistId)
-    }.collectAsStateWithLifecycle(initialValue = null)
-    val activePlaylistModel = remember(activePlaylistId, scannerPlaylists, playingPlaylist) {
-        activePlaylistId?.let { id ->
-            scannerPlaylists.firstOrNull { it.id == id } ?: playingPlaylist?.takeIf { it.id == id }
-        }
-    }
-    val isGuestPlaylist = activePlaylistModel != null && scannerPlaylists.none { it.id == activePlaylistModel.id }
-    val totalDialChannels = 1 + scannerStations.size + scannerPlaylists.size + (if (isGuestPlaylist) 1 else 0)
-    val activeChannelIndex = remember(activeSource, scannerStations, scannerPlaylists, isGuestPlaylist) {
-        when (activeSource) {
-            is app.hushpod.background.ActivePlaybackSource.UpNext -> 0
-            is app.hushpod.background.ActivePlaybackSource.Station -> {
-                val idx = scannerStations.indexOfFirst { it.station.id == activeSource.stationId }
-                if (idx >= 0) 1 + idx else 0
-            }
-            is app.hushpod.background.ActivePlaybackSource.Playlist -> {
-                val idx = scannerPlaylists.indexOfFirst { it.id == activeSource.listId }
-                when {
-                    idx >= 0 -> 1 + scannerStations.size + idx
-                    isGuestPlaylist -> 1 + scannerStations.size + scannerPlaylists.size
-                    else -> 0
-                }
-            }
-        }
-    }
-    val showScannerPill = scannerEnabled && (
-        activeSource !is app.hushpod.background.ActivePlaybackSource.UpNext ||
-            scannerStations.isNotEmpty() ||
-            scannerPlaylists.isNotEmpty()
-        )
-    val onSkipStationEpisodeCallback: (() -> Unit)? = if (
-        scannerEnabled &&
-        (activeStationDetails != null || activePlaylistModel != null) &&
+    val onSkipPlaylistEpisode: (() -> Unit)? = if (
+        activeSource is app.hushpod.background.ActivePlaybackSource.Playlist &&
         episodeId.isNotBlank() &&
-        // A playlist's last item has nothing to skip to.
-        !(activePlaylistModel != null && vm.queue.isEmpty())
+        vm.queue.isNotEmpty()
     ) {
         {
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             scope.launch {
-                // The same skip as the Scanner; Undo puts the episode back at its position.
-                vm.skipEpisode()?.let { dismissedStationUndo = it }
+                vm.skipEpisode()?.let { playlistSkipUndo = it }
             }
         }
     } else null
@@ -509,11 +449,6 @@ fun MediaPlayerBottomSheet(
             }
         }
     }
-    val sharedScope = app.hushpod.ui.scanner.LocalSharedTransitionScope.current
-    val playerVisScope = app.hushpod.ui.scanner.LocalPlayerAnimatedVisibilityScope.current
-    val userMotion by settingsRepository.scanner.tuneMotionEnabled.collectAsStateWithLifecycle(initialValue = true)
-    val motionEnabled = app.hushpod.ui.scanner.rememberScannerMotionEnabled(userMotion)
-    val sharedBounds = remember(motionEnabled) { app.hushpod.ui.scanner.scannerSharedBoundsTransform(motionEnabled) }
 
     fun triggerAnalyzeNow(forceCloudReprocess: Boolean = false) {
         if (episodeId.isBlank()) return
@@ -749,7 +684,7 @@ fun MediaPlayerBottomSheet(
                 val upNextLabel = if (vm.queue.isNotEmpty()) {
                     stringResource(R.string.player_up_next_count, vm.queue.size)
                 } else {
-                    stringResource(R.string.scanner_channel_up_next)
+                    stringResource(R.string.route_up_next)
                 }
                 val companionTabs = remember(resolvedChapters.isNotEmpty(), upNextLabel) {
                     buildList {
@@ -814,29 +749,33 @@ fun MediaPlayerBottomSheet(
                             // They used to follow selectedTab, which changes only once the pager has
                             // settled, so the indicator only started across after the page stopped.
                             val pagerIdx = pagerState.currentPage.coerceIn(0, visibleTabs.lastIndex)
-                            SecondaryTabRow(
-                                selectedTabIndex = pagerIdx,
-                                modifier = Modifier.weight(1f),
-                                containerColor = Color.Transparent,
-                                divider = {},
-                                indicator = {
-                                    TabRowDefaults.SecondaryIndicator(
-                                        modifier = pagerFollowingIndicator(pagerState, matchContentSize = false)
-                                    )
-                                }
-                            ) {
-                                visibleTabs.forEachIndexed { index, tab ->
-                                    Tab(
-                                        selected = pagerIdx == index,
-                                        onClick = { selectedTab = tab },
-                                        text = {
+                            BoxWithConstraints(Modifier.weight(1f)) {
+                                SecondaryScrollableTabRow(
+                                    selectedTabIndex = pagerIdx,
+                                    edgePadding = 0.dp,
+                                    minTabWidth = maxWidth / visibleTabs.size,
+                                    containerColor = Color.Transparent,
+                                    divider = {},
+                                    indicator = {
+                                        TabRowDefaults.SecondaryIndicator(
+                                            modifier = pagerFollowingIndicator(pagerState, matchContentSize = false)
+                                        )
+                                    }
+                                ) {
+                                    visibleTabs.forEachIndexed { index, tab ->
+                                        Tab(
+                                            selected = pagerIdx == index,
+                                            onClick = { selectedTab = tab },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
                                             Text(
                                                 text = tab.label,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                style = MaterialTheme.typography.titleSmall,
+                                                modifier = Modifier.padding(horizontal = 5.dp),
+                                                maxLines = 1
                                             )
                                         }
-                                    )
+                                    }
                                 }
                             }
                         } else {
@@ -844,13 +783,6 @@ fun MediaPlayerBottomSheet(
                         }
 
                         if (!isTwoPanePlayer) {
-                            val queuePal = activeStationDetails?.station?.accentColor?.let {
-                                app.hushpod.scanner.ScannerPalette.deriveForTheme(it)
-                            }
-                            val isInfiniteQueue = activeStationDetails?.station?.let { st ->
-                                st.fallbackEnum == app.hushpod.api.db.model.StationFallback.KEEP_PLAYING &&
-                                    st.recencyFilterEnum == app.hushpod.api.db.model.StationRecencyFilter.ANYTIME
-                            } == true
                             IconButton(
                                 modifier = Modifier
                                     .padding(end = 4.dp)
@@ -861,18 +793,17 @@ fun MediaPlayerBottomSheet(
                                     badge = {
                                         if (vm.queue.isNotEmpty()) {
                                             Badge(
-                                                containerColor = queuePal?.container ?: MaterialTheme.colorScheme.primaryContainer,
-                                                contentColor = queuePal?.accentText ?: MaterialTheme.colorScheme.onPrimaryContainer
+                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                                             ) {
-                                                val suffix = if (isInfiniteQueue && vm.queue.size >= 45) "+" else ""
-                                                Text("${vm.queue.size}$suffix")
+                                                Text("${vm.queue.size}")
                                             }
                                         }
                                     }
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                                        tint = queuePal?.accentText ?: androidx.compose.material3.LocalContentColor.current,
+                                        tint = androidx.compose.material3.LocalContentColor.current,
                                         contentDescription = stringResource(R.string.player_up_next_count, vm.queue.size)
                                     )
                                 }
@@ -883,247 +814,9 @@ fun MediaPlayerBottomSheet(
                     }
                 }
 
-                AnimatedVisibility(
-                    visible = !showTranscriptOverlay && showScannerPill,
-                    enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
-                        fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
-                    exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
-                        fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec())
-                ) {
-                    // The same channel colour as the dial (Up Next peach, playlists sky by default).
-                    val pillPal = app.hushpod.scanner.ScannerPalette.deriveForTheme(
-                        app.hushpod.scanner.ChannelAccent.hexFor(activeStationDetails, activePlaylistModel)
-                    )
-                    // Raw accent for the borders; text and icons on the container use its contrast-checked tone.
-                    val pillAccent = pillPal.accent
-                    val pillAccentText = pillPal.accentText
-                    val pillContainer = pillPal.container
-                    val pillIcon = when {
-                        activeStationDetails != null -> app.hushpod.ui.scanner.ScannerIcons.resolve(activeStationDetails.station.iconId)
-                        activePlaylistModel != null -> activePlaylistModel.systemList()?.icon
-                            ?: app.hushpod.ui.scanner.ScannerIcons.resolve(activePlaylistModel.iconId ?: "Headphones")
-                        else -> Icons.AutoMirrored.Rounded.PlaylistPlay
-                    }
-                    val favTitle = androidx.compose.ui.res.stringResource(R.string.system_lists_favorites_label)
-                    val pillTitle = when {
-                        activeStationDetails != null -> activeStationDetails.station.name
-                        activePlaylistModel != null -> if (activePlaylistModel.systemList() != null) favTitle else activePlaylistModel.name
-                        else -> androidx.compose.ui.res.stringResource(R.string.scanner_channel_up_next)
-                    }
-                    var showChannelSwitcher by remember { mutableStateOf(false) }
-                    val pillSharedMod = if (sharedScope != null && playerVisScope != null) {
-                        with(sharedScope) {
-                            Modifier.sharedElement(
-                                sharedContentState = rememberSharedContentState("player_station_pill"),
-                                animatedVisibilityScope = playerVisScope,
-                                boundsTransform = sharedBounds
-                            )
-                        }
-                    } else Modifier
-
-                    val canStepPrev = totalDialChannels > 1 && (scannerLoopAround || activeChannelIndex > 0)
-                    val canStepNext = totalDialChannels > 1 && (scannerLoopAround || activeChannelIndex < totalDialChannels - 1)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // weight(fill = false): the pill shrinks (its title ellipsizes) instead of starving
-                        // "Skip episode" of width when a long station name meets a compact phone.
-                        Box(modifier = Modifier.weight(1f, fill = false)) {
-                            Surface(
-                                shape = CircleShape,
-                                color = pillContainer,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, pillAccent.copy(alpha = 0.35f)),
-                                modifier = pillSharedMod
-                                    .heightIn(min = 48.dp)
-                                    .pointerInput(totalDialChannels, scannerSfxEnabled, scannerHapticsEnabled, scannerLoopAround, activeChannelIndex) {
-                                        if (totalDialChannels <= 1) return@pointerInput
-                                        val thresholdPx = 44.dp.toPx()
-                                        var accum = 0f
-                                        var fired = false
-                                        detectHorizontalDragGestures(
-                                            onDragStart = {
-                                                accum = 0f
-                                                fired = false
-                                            },
-                                            onHorizontalDrag = { _, dragAmount ->
-                                                if (fired) return@detectHorizontalDragGestures
-                                                accum += dragAmount
-                                                if (accum <= -thresholdPx && canStepNext) {
-                                                    fired = true
-                                                    val nextIdx = (activeChannelIndex + 1) % totalDialChannels.coerceAtLeast(1)
-                                                    app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
-                                                        context, scannerSfxEnabled, nextIdx, scannerHapticsEnabled
-                                                    )
-                                                    vm.tuneAdjacentChannel(+1)
-                                                } else if (accum >= thresholdPx && canStepPrev) {
-                                                    fired = true
-                                                    val prevIdx = if (activeChannelIndex > 0) activeChannelIndex - 1 else totalDialChannels - 1
-                                                    app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
-                                                        context, scannerSfxEnabled, prevIdx, scannerHapticsEnabled
-                                                    )
-                                                    vm.tuneAdjacentChannel(-1)
-                                                }
-                                            }
-                                        )
-                                    }
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    IconButton(
-                                        enabled = canStepPrev,
-                                        onClick = {
-                                            val prevIdx = if (activeChannelIndex > 0) activeChannelIndex - 1 else totalDialChannels - 1
-                                            app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
-                                                context, scannerSfxEnabled, prevIdx, scannerHapticsEnabled
-                                            )
-                                            vm.tuneAdjacentChannel(-1)
-                                        },
-                                        modifier = Modifier.size(48.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ChevronLeft,
-                                            contentDescription = stringResource(R.string.scanner_previous_channel),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .weight(1f, fill = false)
-                                            .heightIn(min = 48.dp)
-                                            .clip(CircleShape)
-                                            .clickable { showChannelSwitcher = !showChannelSwitcher }
-                                            .padding(horizontal = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = pillIcon,
-                                            contentDescription = null,
-                                            tint = pillAccentText,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = pillTitle,
-                                            modifier = Modifier.weight(1f, fill = false),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        val chevronTurn by animateFloatAsState(
-                                            targetValue = if (showChannelSwitcher) 180f else 0f,
-                                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                                            label = "np_switch_chevron"
-                                        )
-                                        Icon(
-                                            imageVector = Icons.Rounded.ArrowDropDown,
-                                            contentDescription = stringResource(R.string.player_switch_channel),
-                                            modifier = Modifier
-                                                .size(18.dp)
-                                                .graphicsLayer { rotationZ = chevronTurn }
-                                        )
-                                    }
-                                    IconButton(
-                                        enabled = canStepNext,
-                                        onClick = {
-                                            val nextIdx = (activeChannelIndex + 1) % totalDialChannels.coerceAtLeast(1)
-                                            app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
-                                                context, scannerSfxEnabled, nextIdx, scannerHapticsEnabled
-                                            )
-                                            vm.tuneAdjacentChannel(+1)
-                                        },
-                                        modifier = Modifier.size(48.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ChevronRight,
-                                            contentDescription = stringResource(R.string.scanner_next_channel),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            // F6: the mockup's floating "Switch station" panel instead of a plain dropdown.
-                            app.hushpod.ui.scanner.NowPlayingChannelPopover(
-                                expanded = showChannelSwitcher,
-                                onDismiss = { showChannelSwitcher = false },
-                                activeSource = activeSource,
-                                stations = scannerStations,
-                                playlists = scannerPlaylists,
-                                favoritesTitle = favTitle,
-                                currentEpisodeId = episodeId.ifBlank { null },
-                                db = appDb,
-                                settingsRepository = settingsRepository,
-                                onSelect = { idx, raw ->
-                                    showChannelSwitcher = false
-                                    if (idx != activeChannelIndex) {
-                                        app.hushpod.ui.scanner.ScannerFeedback.fireStationLock(
-                                            context, scannerSfxEnabled, idx, scannerHapticsEnabled
-                                        )
-                                        // Switching channels keeps play/pause: paused stays paused until Play.
-                                        vm.tuneSource(raw, autoPlay = vm.playWhenReady)
-                                    }
-                                }
-                            )
-                        }
-
-                        onSkipStationEpisodeCallback?.let { skipCb ->
-                            val skipLabel = stringResource(R.string.scanner_action_skip_episode)
-                            // The pill is named by its visible text (Voice Access users say what they see); TalkBack's
-                            // action hint says when the episode comes back, as on the Scanner card ("Skip until 5:00 PM").
-                            // A playlist has no return time.
-                            val skipTexts = app.hushpod.ui.scanner.rememberSkipTexts()
-                            val skipActionLabel = activeStationDetails?.let {
-                                skipTexts.skipAction(app.hushpod.ui.scanner.skipReturnNow(it.station.dayStartHour))
-                            }
-                            Surface(
-                                shape = CircleShape,
-                                color = pillContainer,
-                                border = androidx.compose.foundation.BorderStroke(1.dp, pillAccent.copy(alpha = 0.35f)),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clip(CircleShape)
-                                    .clickable(role = Role.Button, onClickLabel = skipActionLabel, onClick = skipCb)
-                                    .semantics { contentDescription = skipLabel }
-                            ) {
-                                // Below 400 dp "Skip episode" left the station name a few letters ("Aft…"),
-                                // so narrow phones get the icon alone (TalkBack reads the pill's description).
-                                val skipIconOnly = with(androidx.compose.ui.platform.LocalDensity.current) {
-                                    androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp()
-                                } < 400.dp
-                                Row(
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .widthIn(min = 48.dp)
-                                        .padding(horizontal = if (skipIconOnly) 12.dp else 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
-                                ) {
-                                    if (!skipIconOnly) {
-                                        Text(
-                                            text = skipLabel,
-                                            // The pill's description already says it.
-                                            modifier = Modifier.clearAndSetSemantics { },
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = pillAccentText,
-                                            maxLines = 1
-                                        )
-                                    }
-                                    Icon(
-                                        imageVector = Icons.Rounded.SkipNext,
-                                        contentDescription = null,
-                                        tint = pillAccentText,
-                                        modifier = Modifier.size(if (skipIconOnly) 22.dp else 16.dp)
-                                    )
-                                }
-                            }
-                        }
+                if (!showTranscriptOverlay && onSkipPlaylistEpisode != null) {
+                    TextButton(onClick = onSkipPlaylistEpisode) {
+                        Text(stringResource(R.string.playback_action_skip_episode))
                     }
                 }
 
@@ -1133,7 +826,7 @@ fun MediaPlayerBottomSheet(
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    // "Checking audio…", filtering error recovery, and "Skipped until tomorrow · Undo" float over
+                    // "Checking audio…", filtering error recovery, and "Skipped · Undo" float over
                     // the artwork instead of pushing artwork and transport down.
                     Column(
                         modifier = Modifier
@@ -1200,16 +893,16 @@ fun MediaPlayerBottomSheet(
                                                     }
                                                     android.widget.Toast.makeText(
                                                         context,
-                                                        app.hushpod.ui.scanner.audioCheckRetryMessageRes(outcome),
+                                                        app.hushpod.ui.component.media.audioCheckRetryMessageRes(outcome),
                                                         android.widget.Toast.LENGTH_SHORT
                                                     ).show()
                                                 }
                                             },
                                             modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
-                                            Text(stringResource(R.string.scanner_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
+                                            Text(stringResource(R.string.playback_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
                                         }
-                                        onSkipStationEpisodeCallback?.let { skipCb ->
+                                        onSkipPlaylistEpisode?.let { skipCb ->
                                             TextButton(
                                                 onClick = {
                                                     HushCastEngineBridge.waitingForFilteringErrorFlow.value = null
@@ -1218,7 +911,7 @@ fun MediaPlayerBottomSheet(
                                                 modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
                                                 Text(
-                                                    stringResource(R.string.scanner_action_skip_episode),
+                                                    stringResource(R.string.playback_action_skip_episode),
                                                     color = MaterialTheme.colorScheme.onErrorContainer
                                                 )
                                             }
@@ -1241,13 +934,9 @@ fun MediaPlayerBottomSheet(
                                     .padding(horizontal = 20.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                // In the channel's colour, like the pill above it.
-                                val checkingPal = app.hushpod.scanner.ScannerPalette.deriveForTheme(
-                                    app.hushpod.scanner.ChannelAccent.hexFor(activeStationDetails, activePlaylistModel)
-                                )
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
-                                    color = checkingPal.container,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onSurface
                                 ) {
                                     Row(
@@ -1257,13 +946,13 @@ fun MediaPlayerBottomSheet(
                                     ) {
                                         LoadingIndicator(
                                             modifier = Modifier.size(18.dp),
-                                            color = checkingPal.accentText
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
                                         )
                                         val waitingForWifi by HushCastEngineBridge.waitingForWifiFlow.collectAsStateWithLifecycle()
                                         Text(
                                             text = stringResource(
-                                                if (waitingForWifi) R.string.scanner_status_waiting_for_wifi
-                                                else R.string.scanner_status_checking_audio
+                                                if (waitingForWifi) R.string.playback_status_waiting_for_wifi
+                                                else R.string.playback_status_checking_audio
                                             ),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurface
@@ -1273,27 +962,18 @@ fun MediaPlayerBottomSheet(
                             }
                         }
 
-                        dismissedStationUndo?.let { skipped ->
-                            val skipTexts = app.hushpod.ui.scanner.rememberSkipTexts()
-                            app.hushpod.ui.scanner.ScannerUndoStrip(
+                        playlistSkipUndo?.let { skipped ->
+                            app.hushpod.ui.component.media.PlaybackUndoStrip(
                                 key = skipped.tokenId,
-                                message = if (skipped.isPlaylist) {
-                                    stringResource(R.string.scanner_undo_skipped)
-                                } else {
-                                    // Ends when the station's day starts again ("Skipped until 5:00 PM").
-                                    val ret = remember(skipped.tokenId) {
-                                        app.hushpod.ui.scanner.skipReturnNow(skipped.dayStartHour ?: 0)
-                                    }
-                                    skipTexts.skipped(ret)
-                                },
+                            message = stringResource(R.string.playback_undo_skipped),
                                 detail = skipped.title,
                                 accent = MaterialTheme.colorScheme.primary,
                                 onUndo = {
-                                    dismissedStationUndo = null
+                                    playlistSkipUndo = null
                                     vm.undoSkip(skipped.tokenId)
                                 },
                                 onTimeout = {
-                                    if (dismissedStationUndo?.tokenId == skipped.tokenId) dismissedStationUndo = null
+                                    if (playlistSkipUndo?.tokenId == skipped.tokenId) playlistSkipUndo = null
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -2014,20 +1694,11 @@ fun MediaPlayerBottomSheet(
                                                 .fillMaxSize()
                                                 .padding(horizontal = 20.dp)
                                                 .graphicsLayer { alpha = chromeAlpha },
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.SpaceBetween
+                                            horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
-                                            androidx.compose.foundation.layout.BoxWithConstraints(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxWidth()
-                                            ) {
-                                            // R7: the artwork takes the room the text below leaves, instead of a fixed 300 dp.
-                                            val reservedForText = if (compactLayout) 110.dp else 200.dp
-                                            val fittedArt = minOf(maxWidth, maxHeight - reservedForText)
-                                                .coerceIn(if (compactLayout) 96.dp else 160.dp, 420.dp)
+                                            // Reserve room for Skip and Undo before measuring the title and cover.
                                             Column(
-                                                modifier = Modifier.fillMaxSize(),
+                                                modifier = Modifier.weight(1f).fillMaxWidth(),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Center
                                             ) {
@@ -2038,125 +1709,22 @@ fun MediaPlayerBottomSheet(
                                                 ) {
                                                     CastingBypassNoticeBanner(modifier = Modifier.padding(bottom = 8.dp))
                                                 }
-
-                                                // Artwork with chapter image cross-fade & link button (C3) + swipe-up for Up Next (M4)
-                                                Box(
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    val artSize = fittedArt
-                                                    val artUri = currentChapter?.imageUrl?.takeIf { it.isNotBlank() }
-                                                        ?: vm.mediaMetadata?.artworkUri?.toString()
-                                                    val isWaitingForFiltering = HushCastEngineBridge.waitingForFilteringEpisodeId
-                                                        .collectAsStateWithLifecycle().value != null
-                                                    val isActivelyBuffering =
-                                                        (vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady) ||
-                                                            isWaitingForFiltering
-                                                    var showBufferingOverlay by remember { mutableStateOf(false) }
-                                                    LaunchedEffect(isActivelyBuffering) {
-                                                        if (isActivelyBuffering) {
-                                                            kotlinx.coroutines.delay(300L)
-                                                            showBufferingOverlay = true
-                                                        } else {
-                                                            showBufferingOverlay = false
-                                                        }
-                                                    }
-
-                                                    val artSharedMod = if (sharedScope != null && playerVisScope != null && episodeId.isNotBlank()) {
-                                                        with(sharedScope) {
-                                                            Modifier.sharedElement(
-                                                                sharedContentState = rememberSharedContentState("player_artwork_$episodeId"),
-                                                                animatedVisibilityScope = playerVisScope,
-                                                                boundsTransform = sharedBounds
-                                                            )
-                                                        }
-                                                    } else Modifier
-                                                    Box(
-                                                        modifier = Modifier.size(artSize).then(artSharedMod),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        AnimatedContent(
-                                                            transitionSpec = app.hushpod.ui.theme.AppMotion.contentSwap(),
-                                                            targetState = artUri,
-                                                            label = "playerArtwork"
-                                                        ) { uri ->
-                                                            ShimmerAsyncImage(
-                                                                modifier = Modifier
-                                                                    .size(artSize)
-                                                                    .clip(RoundedCornerShape(if (compactLayout) 16.dp else 28.dp)),
-                                                                model = uri,
-                                                                contentDescription = null,
-                                                                contentScale = ContentScale.Crop
-                                                            )
-                                                        }
-                                                        if (showBufferingOverlay) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .matchParentSize()
-                                                                    .clip(RoundedCornerShape(if (compactLayout) 16.dp else 28.dp))
-                                                                    .background(Color.Black.copy(alpha = 0.35f)),
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                ContainedLoadingIndicator(Modifier.size(artSize / 3))
-                                                            }
-                                                        }
-                                                    }
-
-                                                    val chapterUrl = currentChapter?.linkUrl
-                                                    if (!chapterUrl.isNullOrBlank()) {
-                                                        FilledTonalIconButton(
-                                                            onClick = { runCatching { uriHandler.openUri(chapterUrl) } },
-                                                            modifier = Modifier
-                                                                .align(Alignment.BottomEnd)
-                                                                .padding(8.dp)
-                                                                .size(48.dp)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                                                contentDescription = "Open chapter link"
-                                                            )
-                                                        }
-                                                    }
-                                                }
-
-                                                vm.playerError?.let { errMsg ->
-                                                    Spacer(Modifier.height(8.dp))
-                                                    Surface(
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        color = MaterialTheme.colorScheme.errorContainer,
-                                                        modifier = Modifier.fillMaxWidth()
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.SpaceBetween
-                                                        ) {
-                                                            Text(
-                                                                text = errMsg,
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                                                maxLines = 2,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                                modifier = Modifier.weight(1f)
-                                                            )
-                                                            TextButton(onClick = { vm.retry() }) {
-                                                                Text(stringResource(R.string.scanner_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
-                                                            }
-                                                        }
-                                                    }
-                                                }
-
-                                                Spacer(Modifier.height(if (compactLayout) 10.dp else 20.dp))
-
-                                                // Episode title
-                                                val titleSharedMod = if (sharedScope != null && playerVisScope != null && episodeId.isNotBlank()) {
-                                                    with(sharedScope) {
-                                                        Modifier.sharedElement(
-                                                            sharedContentState = rememberSharedContentState("player_title_$episodeId"),
-                                                            animatedVisibilityScope = playerVisScope,
-                                                            boundsTransform = sharedBounds
+                                                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                                                    val artSize = minOf(maxWidth, maxHeight, 420.dp)
+                                                    if (artSize >= 48.dp) {
+                                                        PlayerArtworkBlock(
+                                                            artUri = artUri,
+                                                            artSize = artSize,
+                                                            cornerRadius = if (compactLayout) 16.dp else 28.dp,
+                                                            isActivelyBuffering = isActivelyBuffering,
+                                                            chapterLinkUrl = currentChapter?.linkUrl,
+                                                            onOpenLink = { url -> runCatching { uriHandler.openUri(url) } }
                                                         )
                                                     }
-                                                } else Modifier
+                                                }
+                                                PlayerErrorBanner(errorMessage = vm.playerError, onRetry = { vm.retry() })
+                                                Spacer(Modifier.height(if (compactLayout) 10.dp else 20.dp))
+                                                // Episode title
                                                 Text(
                                                     text = vm.mediaMetadata?.title?.toString() ?: "",
                                                     style = if (compactLayout) Typography.titleMediumEmphasized else Typography.headlineSmall,
@@ -2164,7 +1732,7 @@ fun MediaPlayerBottomSheet(
                                                     overflow = TextOverflow.Ellipsis,
                                                     // R7: centered like the podcast name and chapter row below it.
                                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                                    modifier = Modifier.fillMaxWidth().then(titleSharedMod)
+                                                    modifier = Modifier.fillMaxWidth()
                                                 )
 
                                                 Spacer(Modifier.height(6.dp))
@@ -2189,95 +1757,45 @@ fun MediaPlayerBottomSheet(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
-                                                // Item 14: hidden once the file is on the phone (the stream
-                                                // item is swapped for the file a moment later).
-                                                if (vm.mediaSourceType is SourceTypeState.Streaming && !downloadBannerDismissedForEp && !isDownloaded) {
-                                                    Spacer(Modifier.height(4.dp))
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = "Streaming",
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                        // Item 14: a 32 dp pill inside a 48 dp touch target, announced as a button.
-                                                        // The 48 dp box gives the pill's extended touch area room.
-                                                        Box(
-                                                            modifier = Modifier.heightIn(min = 48.dp),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(50),
-                                                            color = MaterialTheme.colorScheme.secondaryContainer,
-                                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                            modifier = Modifier
-                                                                .heightIn(min = 32.dp)
-                                                                .clip(RoundedCornerShape(50))
-                                                                .clickable(
-                                                                    role = androidx.compose.ui.semantics.Role.Button,
-                                                                    onClickLabel = "Download episode"
-                                                                ) {
-                                                                    triggerDownloadNow()
-                                                                    downloadBannerDismissedForEp = true
-                                                                }
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier
-                                                                    .heightIn(min = 32.dp)
-                                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = Icons.Rounded.Download,
-                                                                    contentDescription = null,
-                                                                    modifier = Modifier.size(16.dp)
-                                                                )
-                                                                Text(
-                                                                    text = "Download",
-                                                                    style = MaterialTheme.typography.labelLarge
-                                                                )
-                                                            }
-                                                        }
-                                                        }
-                                                    }
-                                                }
-
-                                                // C2 / Segment row: chapters + inline sponsor skip / undo
-                                                SegmentNavigationLine(
-                                                    chapters = resolvedChapters,
-                                                    currentChapter = currentChapter,
-                                                    currentIndex = currentChapterIndex,
-                                                    skippedStarts = skippedChapterStarts,
-                                                    adWindows = sponsorRowAdWindows,
-                                                    activeUndo = activeUndoEvent,
-                                                    positionMsState = livePosState,
-                                                    speed = vm.speed,
-                                                    adjustForSpeed = adjustRemainingForSpeed,
-                                                    onSeekToMs = { vm.seek(it) },
-                                                    onSkipAd = { ad ->
-                                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                                        vm.seek(ad.endMs)
-                                                    },
-                                                    onUndoSkip = { undo ->
-                                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                                        HushCastEngineBridge.adSkipObserver.bypassAd(undo.adWindow.startMs)
-                                                        HushCastEngineBridge.revertSavingsForAdStart(context, undo.adWindow.startMs)
-                                                        vm.seek(undo.adWindow.startMs)
-                                                        HushCastEngineBridge.clearPendingUndo()
-                                                    },
-                                                    onOpenChaptersTab = {
-                                                        if (MediaPlayerTab.CHAPTERS in visibleTabs) {
-                                                            chaptersScrollTargetIndex = currentChapterIndex.takeIf { it >= 0 }
-                                                            selectedTab = MediaPlayerTab.CHAPTERS
-                                                        }
+                                                PlayerStreamingDownloadRow(
+                                                    visible = vm.mediaSourceType is SourceTypeState.Streaming && !downloadBannerDismissedForEp && !isDownloaded,
+                                                    onDownload = {
+                                                        triggerDownloadNow()
+                                                        downloadBannerDismissedForEp = true
                                                     }
                                                 )
                                             }
 
-                                            }
+                                            // C2 / Segment row: chapters + inline sponsor skip / undo
+                                            SegmentNavigationLine(
+                                                chapters = resolvedChapters,
+                                                currentChapter = currentChapter,
+                                                currentIndex = currentChapterIndex,
+                                                skippedStarts = skippedChapterStarts,
+                                                adWindows = sponsorRowAdWindows,
+                                                activeUndo = activeUndoEvent,
+                                                positionMsState = livePosState,
+                                                speed = vm.speed,
+                                                adjustForSpeed = adjustRemainingForSpeed,
+                                                onSeekToMs = { vm.seek(it) },
+                                                onSkipAd = { ad ->
+                                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                    vm.seek(ad.endMs)
+                                                },
+                                                onUndoSkip = { undo ->
+                                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                    HushCastEngineBridge.adSkipObserver.bypassAd(undo.adWindow.startMs)
+                                                    HushCastEngineBridge.revertSavingsForAdStart(context, undo.adWindow.startMs)
+                                                    vm.seek(undo.adWindow.startMs)
+                                                    HushCastEngineBridge.clearPendingUndo()
+                                                },
+                                                onOpenChaptersTab = {
+                                                    if (MediaPlayerTab.CHAPTERS in visibleTabs) {
+                                                        chaptersScrollTargetIndex = currentChapterIndex.takeIf { it >= 0 }
+                                                        selectedTab = MediaPlayerTab.CHAPTERS
+                                                    }
+                                                }
+                                            )
                                         }
 
                                         // T2: TranscriptOverlay fills only the top area above the pinned seek bar & transport
@@ -2349,16 +1867,7 @@ fun MediaPlayerBottomSheet(
                                             },
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        val scrubSharedMod = if (sharedScope != null && playerVisScope != null) {
-                                            with(sharedScope) {
-                                                Modifier.sharedElement(
-                                                    sharedContentState = rememberSharedContentState("player_scrub_bar"),
-                                                    animatedVisibilityScope = playerVisScope,
-                                                    boundsTransform = sharedBounds
-                                                )
-                                            }
-                                        } else Modifier
-                                        Box(Modifier.fillMaxWidth().then(scrubSharedMod)) {
+                                        Box(Modifier.fillMaxWidth()) {
                                             PlayerSeekBar(
                                                 positionMsState = livePosState,
                                                 durationMs = durationMs,
@@ -2656,52 +2165,10 @@ fun MediaPlayerBottomSheet(
         MediaPlayerSpeedBottomSheet { showSpeedBottomSheet = false }
     }
     if (showQueueBottomSheet) {
-        if (scannerEnabled) {
-            app.hushpod.ui.scanner.UnifiedLineupSheet(
-                onOpenEpisode = { origin, id -> dismissGracefully { onOpenEpisode(origin, id) } },
-                onEditStation = { details ->
-                    showQueueBottomSheet = false
-                    editingStationFromPlayer = details
-                },
-                onDismiss = { showQueueBottomSheet = false }
-            )
-        } else {
             MediaPlayerQueueBottomSheet(
                 onOpenEpisode = { origin, id -> dismissGracefully { onOpenEpisode(origin, id) } },
                 onDismiss = { showQueueBottomSheet = false }
             )
-        }
-    }
-    editingStationFromPlayer?.let { details ->
-        val editedId = details.station.id
-        app.hushpod.ui.scanner.StationEditorSheet(
-            details = details,
-            allStations = scannerStations,
-            db = appDb,
-            settingsRepository = settingsRepository,
-            onSaved = {
-                // No re-tune; the service refreshes what plays after the current episode.
-                editingStationFromPlayer = null
-            },
-            onDeleted = {
-                editingStationFromPlayer = null
-                if (activeSourceRaw == "station:$editedId") {
-                    vm.tuneSource(app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT, autoPlay = false)
-                }
-            },
-            onShare = { toShare ->
-                editingStationFromPlayer = null
-                sharingStationFromPlayer = toShare
-            },
-            onDismiss = { editingStationFromPlayer = null }
-        )
-    }
-    sharingStationFromPlayer?.let { details ->
-        app.hushpod.ui.scanner.StationShareSheet(
-            details = details,
-            db = appDb,
-            onDismiss = { sharingStationFromPlayer = null }
-        )
     }
     if (showCustomizeSheet) {
         PlayerCustomizeSheet(
@@ -2719,6 +2186,7 @@ fun MediaPlayerBottomSheet(
     }
     if (showHushCastSheet) {
         PlayerHushCastSheet(
+            showTitle = vm.mediaMetadata?.artist?.toString().orEmpty(),
             episodeId = episodeId,
             episodeTitle = vm.mediaMetadata?.title?.toString() ?: "",
             origin = vm.metadataOrigin ?: "",
@@ -3065,19 +2533,13 @@ private fun SegmentNavigationRowContent(
                     }
                     androidx.compose.material3.OutlinedButton(
                         onClick = { onUndoSkip(undo) },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         border = androidx.compose.foundation.BorderStroke(
                             width = 1.5.dp,
                             color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f + 0.65f * undoFrac)
                         ),
-                        modifier = Modifier.height(38.dp)
+                        modifier = Modifier.heightIn(min = 38.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Undo,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
                         Text("Undo", style = MaterialTheme.typography.labelLarge)
                     }
                 } else if (chapters.isNotEmpty()) {
@@ -3133,7 +2595,8 @@ private fun SegmentNavigationRowContent(
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.tertiary,
-                                maxLines = 1,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -3152,11 +2615,12 @@ private fun SegmentNavigationRowContent(
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "Sponsor · ${formatAdDisplayLabel(ad)}",
+                                text = formatAdDisplayLabel(ad),
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.tertiary,
-                                maxLines = 1,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -3230,14 +2694,8 @@ private fun SegmentNavigationRowContent(
                     FilledTonalButton(
                         onClick = { onSkipAd(ad) },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(38.dp)
+                        modifier = Modifier.heightIn(min = 38.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
                         Text("Skip", style = MaterialTheme.typography.labelLarge)
                     }
                 } else if (chapters.isNotEmpty()) {
@@ -3355,7 +2813,7 @@ private fun PlayerErrorBanner(
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onRetry) {
-                    Text(stringResource(R.string.scanner_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
+                    Text(stringResource(R.string.playback_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
                 }
             }
         }

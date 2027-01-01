@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * The web address travels in the URI. The first read fetches it through Coil and keeps a copy in
  * `cacheDir/car_artwork/`; later reads use the copy. The provider isn't exported: the car reads only the
- * URIs the session grants it ([StationMosaicProvider.grantReadPermission]).
+ * URIs the session grants it ([CarArtworkProvider.grantReadPermission]).
  */
 class CarArtworkProvider : ContentProvider() {
 
@@ -67,6 +67,29 @@ class CarArtworkProvider : ContentProvider() {
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
 
     companion object {
+        fun grantReadPermission(context: Context, callingPackage: String?, items: List<androidx.media3.common.MediaItem>) {
+            val allowed = authority(context)
+            for (item in items) {
+                val uri = item.mediaMetadata.artworkUri ?: continue
+                if (uri.scheme == "content" && uri.authority == allowed) {
+                    grantReadPermission(context, uri, callingPackage)
+                }
+            }
+        }
+
+        fun grantReadPermission(context: Context, uri: Uri, callingPackage: String?) {
+            val targets = buildSet {
+                if (!callingPackage.isNullOrBlank()) add(callingPackage)
+                add("com.google.android.projection.gearhead")
+                add("com.google.android.gms")
+            }
+            for (pkg in targets) {
+                runCatching {
+                    context.grantUriPermission(pkg, uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            }
+        }
+
         private const val DIR = "car_artwork"
         private const val PATH = "art"
         private const val SIZE_PX = 512

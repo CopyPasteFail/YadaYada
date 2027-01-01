@@ -13,7 +13,6 @@ enum class OobeStep(@param:StringRes val titleRes: Int) {
     MODEL_DOWNLOAD(R.string.oobe_step_models),
     CONTENT_FILTERS(R.string.oobe_step_filters),
     PODCAST_AND_PERMISSIONS(R.string.oobe_step_shows),
-    SCANNER(R.string.oobe_step_scanner)
 }
 
 /**
@@ -64,7 +63,6 @@ object OobeStepNavigator {
         OobeStep.AI_MODE,
         OobeStep.CONTENT_FILTERS,
         OobeStep.PODCAST_AND_PERMISSIONS,
-        OobeStep.SCANNER
     )
 
     /**
@@ -114,6 +112,5 @@ object OobeStepNavigator {
         OobeStep.MODEL_DOWNLOAD -> state.modelsReady || state.modelDownloadSkipped || state.modelDownloadQueued
         OobeStep.CONTENT_FILTERS -> true
         OobeStep.PODCAST_AND_PERMISSIONS -> true
-        OobeStep.SCANNER -> true
     }
 }

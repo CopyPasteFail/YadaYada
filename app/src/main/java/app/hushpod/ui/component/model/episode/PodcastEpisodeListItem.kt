@@ -8,9 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -18,7 +17,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
@@ -38,9 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -67,7 +67,6 @@ import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.MediaPlayerViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -121,18 +120,22 @@ fun PodcastEpisodeListItem(
     val isPlayed = bundle.playState?.played == true
     val durationSec = bundle.episode.duration
     val progressSec = bundle.playState?.state ?: 0
-    val hasProgress = !isPlayed && durationSec > 0 && progressSec > 0
-    val progressFraction = if (hasProgress) {
+    val hasProgress = !isPlayed && progressSec > 0
+    val progressFraction = if (hasProgress && durationSec > 0) {
         (progressSec.toFloat() / durationSec.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    val formattedDuration = remember(durationSec, progressSec, isPlayed) {
+    val durationLabel = remember(durationSec, progressSec, isPlayed) {
         formatPocketCastsDuration(
             durationSec = durationSec,
             progressSec = progressSec,
             isPlayed = isPlayed
         )
     }
+
+    val formattedDuration = if (hasProgress && durationLabel.isNotEmpty()) {
+        stringResource(R.string.format_play_time_left, durationLabel)
+    } else durationLabel
 
     // Item 2: a download waiting in the "Download removed · Undo" window already looks removed.
     val removalPending = bundle.episode.id in app.hushpod.ui.component.common.swipeable.PendingDownloadDeletes.hiddenIds
@@ -306,13 +309,11 @@ fun PodcastEpisodeListItem(
             }
 
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .alpha(if (isPlayed) 0.6f else 1f),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    itemVerticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (bundle.episode.new && !isPlayed) {
@@ -352,28 +353,16 @@ fun PodcastEpisodeListItem(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        overflow = TextOverflow.Ellipsis
                     )
 
-                    if (bundle.episode.explicit) {
-                        app.hushpod.ui.component.model.podcast.ExplicitBadge()
+                    if (formattedDuration.isNotEmpty()) {
+                        Text(
+                            text = formattedDuration,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                }
-
-                Text(
-                    text = titleText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
                     if (isInQueue) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
@@ -382,32 +371,48 @@ fun PodcastEpisodeListItem(
                             modifier = Modifier.size(16.dp)
                         )
                     }
+                    if (isProcessed) {
+                        Icon(
+                            imageVector = Icons.Rounded.Shield,
+                            contentDescription = "Yada Yada ready",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                    if (bundle.episode.explicit) {
+                        app.hushpod.ui.component.model.podcast.ExplicitBadge()
+                    }
+                }
 
+                Text(
+                    text = titleText,
+                    maxLines = if (showArtwork) 2 else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isPlayed) FontWeight.Normal else FontWeight.SemiBold,
+                    color = if (isPlayed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    EpisodeStatus(isPlayed, hasProgress, isActivelyPlaying, isDownloaded)
                     when {
                         isDownloading -> {
-                            val pct = downloadProgress?.percent
-                            val label = downloadProgress?.sourceLabel.orEmpty()
-                            val statusText = when {
-                                label.isNotBlank() && (downloadProgress?.totalBytes ?: -1L) <= 0L -> label
-                                pct != null && pct >= 0 -> "Downloading $pct%"
-                                else -> "Downloading…"
+                            val progress = downloadProgress
+                            val text = when {
+                                progress != null && progress.totalBytes > 0 -> stringResource(R.string.episodes_download_percent, progress.percent)
+                                !progress?.sourceLabel.isNullOrBlank() -> progress.sourceLabel
+                                else -> stringResource(R.string.common_downloading)
                             }
-                            Text(
-                                text = statusText,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1
-                            )
+                            StatusLabel(text, highlighted = true)
                         }
                         isAnalyzing -> {
-                            val pct = analysisStatus?.progressPercent ?: 0
-                            Text(
-                                text = "Processing $pct%",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1
+                            StatusLabel(
+                                stringResource(R.string.episodes_processing_percent, analysisStatus?.progressPercent ?: 0),
+                                highlighted = true
                             )
                         }
                         isFailed -> {
@@ -439,49 +444,7 @@ fun PodcastEpisodeListItem(
                                 }
                             }
                         }
-                        else -> {
-                            if (isDownloaded) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Downloaded",
-                                    tint = Color(0xFF4CAF50),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                            if (isProcessed) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Shield,
-                                    contentDescription = "Yada Yada ready",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
                     }
-
-                    if (formattedDuration.isNotEmpty()) {
-                        Text(
-                            text = formattedDuration,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-
-                    if (isPlayed) {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "Played",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
                     trailingContent()
                 }
 
@@ -493,7 +456,7 @@ fun PodcastEpisodeListItem(
                 modifier = Modifier.size(38.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (hasProgress && !isActivelyPlaying) {
+                if (hasProgress && durationSec > 0 && !isActivelyPlaying) {
                     CircularProgressIndicator(
                         progress = { progressFraction },
                         modifier = Modifier.size(38.dp),
@@ -533,7 +496,7 @@ fun PodcastEpisodeListItem(
                         isActivelyPlaying -> MaterialTheme.colorScheme.primary
                         else -> MaterialTheme.colorScheme.primaryContainer
                     },
-                    border = if (!hasProgress || isActivelyPlaying) {
+                    border = if (!hasProgress || durationSec <= 0 || isActivelyPlaying) {
                         BorderStroke(
                             width = 1.5.dp,
                             color = MaterialTheme.colorScheme.primary
@@ -564,6 +527,28 @@ fun PodcastEpisodeListItem(
             }
         }
     }
+    }
+}
+
+@Composable
+internal fun EpisodeStatus(isPlayed: Boolean, hasProgress: Boolean, isPlaying: Boolean, isDownloaded: Boolean) {
+    when {
+        isPlaying -> StatusLabel(stringResource(R.string.episodes_playing), Icons.Rounded.PlayArrow, highlighted = true)
+        isPlayed -> StatusLabel(stringResource(R.string.common_state_played), Icons.Rounded.CheckCircle)
+        hasProgress -> StatusLabel(stringResource(R.string.episodes_in_progress), Icons.Rounded.Timelapse, highlighted = true)
+        else -> StatusLabel(stringResource(R.string.episodes_unplayed))
+    }
+    if (isDownloaded) {
+        StatusLabel(stringResource(R.string.common_downloaded), Icons.Rounded.DownloadForOffline, highlighted = true)
+    }
+}
+
+@Composable
+private fun StatusLabel(text: String, icon: ImageVector? = null, highlighted: Boolean = false) {
+    val color = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = color)
     }
 }
 
@@ -627,10 +612,9 @@ private fun formatPocketCastsDuration(
     val totalMin = (remainingSec / 60).coerceAtLeast(1)
     val hours = totalMin / 60
     val mins = totalMin % 60
-    val base = when {
+    return when {
         hours > 0 && mins > 0 -> "${hours}h ${mins}m"
         hours > 0 -> "${hours}h"
         else -> "${mins}m"
     }
-    return if (!isPlayed && progressSec > 0) "$base left" else base
 }

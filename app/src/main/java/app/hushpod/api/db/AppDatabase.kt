@@ -14,7 +14,6 @@ import app.hushpod.api.db.dao.PodcastEpisodePlayStateDao
 import app.hushpod.api.db.dao.PodcastHistoryDao
 import app.hushpod.api.db.dao.PodcastSubscriptionDao
 import app.hushpod.api.db.dao.QueueDao
-import app.hushpod.api.db.dao.StationDao
 import app.hushpod.api.db.dao.SyncActionDao
 import app.hushpod.api.db.dao.statistics.UpdatePodcastRunDao
 import app.hushpod.api.db.model.ChapterSkipModel
@@ -78,7 +77,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun chapterSkips(): ChapterSkipDao
     abstract fun episodeChapters(): app.hushpod.api.db.dao.EpisodeChapterDao
 
-    abstract fun stations(): StationDao
 }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {

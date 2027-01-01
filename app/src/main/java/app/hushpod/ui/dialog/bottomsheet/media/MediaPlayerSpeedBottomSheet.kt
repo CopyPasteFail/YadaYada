@@ -89,9 +89,6 @@ fun MediaPlayerSpeedBottomSheet(
 
     val origin = vm.metadataOrigin
     val episodeId = vm.metadataEpisodeId.orEmpty()
-    val db = app.hushpod.ui.helper.LocalDatabase.current
-    val activeStation = app.hushpod.ui.scanner.LocalActiveScannerStation.current
-    val resolvedPolicy by app.hushpod.background.HushCastEngineBridge.resolvedAudioPolicyFlow.collectAsStateWithLifecycle()
     val episodeOverrideState by app.hushpod.background.HushCastEngineBridge.episodeAudioOverrideFlow.collectAsStateWithLifecycle()
     val episodeOverride = episodeOverrideState?.takeIf { it.episodeId == episodeId && episodeId.isNotBlank() }
 
@@ -102,17 +99,15 @@ fun MediaPlayerSpeedBottomSheet(
     }.collectAsStateWithLifecycle(initialValue = null)
     val globalSpeed by settingsRepository.behavior.playerPlaybackSpeed.collectAsStateWithLifecycle(initialValue = null)
 
-    val defaultTier = remember(episodeId, activeStation?.station?.id, savedPodcastSpeed, episodeOverride?.speed, resolvedPolicy?.speedTier) {
+    val defaultTier = remember(episodeId, savedPodcastSpeed, episodeOverride?.speed) {
         when {
-            episodeOverride?.speed != null -> app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF
-            activeStation?.station?.speed != null -> app.hushpod.scanner.PolicySourceTier.STATION
-            app.hushpod.background.PlaybackSpeedResolver.hasOverride(savedPodcastSpeed) -> app.hushpod.scanner.PolicySourceTier.PODCAST
-            resolvedPolicy?.speedTier == app.hushpod.scanner.PolicySourceTier.STATION && activeStation != null -> app.hushpod.scanner.PolicySourceTier.STATION
-            else -> app.hushpod.scanner.PolicySourceTier.GLOBAL
+            episodeOverride?.speed != null -> app.hushpod.playback.PolicySourceTier.EPISODE_ONE_OFF
+            app.hushpod.background.PlaybackSpeedResolver.hasOverride(savedPodcastSpeed) -> app.hushpod.playback.PolicySourceTier.PODCAST
+            else -> app.hushpod.playback.PolicySourceTier.GLOBAL
         }
     }
-    var selectedTier by remember(origin, episodeId, activeStation?.station?.id) {
-        mutableStateOf<app.hushpod.scanner.PolicySourceTier?>(null)
+    var selectedTier by remember(origin, episodeId) {
+        mutableStateOf<app.hushpod.playback.PolicySourceTier?>(null)
     }
     val activeTier = selectedTier ?: defaultTier
 
@@ -129,70 +124,52 @@ fun MediaPlayerSpeedBottomSheet(
         vm.setPlaybackSpeed(clamped)
         scope.launch {
             when (activeTier) {
-                app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF -> {
+                app.hushpod.playback.PolicySourceTier.EPISODE_ONE_OFF -> {
                     if (episodeId.isNotBlank()) {
                         app.hushpod.background.HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
                             it.copy(speed = clamped)
                         }
                     }
                 }
-                app.hushpod.scanner.PolicySourceTier.STATION -> {
-                    activeStation?.station?.let { st ->
-                        db.stations().upsertStation(st.copy(speed = clamped, updatedAt = System.currentTimeMillis()))
-                    }
-                }
-                app.hushpod.scanner.PolicySourceTier.PODCAST -> {
+                app.hushpod.playback.PolicySourceTier.PODCAST -> {
                     if (!origin.isNullOrBlank()) {
                         settingsRepository.behavior.setPodcastPlaybackSpeed(origin, clamped)
                     }
                 }
-                app.hushpod.scanner.PolicySourceTier.GLOBAL -> {
+                app.hushpod.playback.PolicySourceTier.GLOBAL -> {
                     settingsRepository.behavior.setPlayerPlaybackSpeed(clamped)
                 }
             }
         }
     }
 
-    fun chooseTier(tier: app.hushpod.scanner.PolicySourceTier) {
+    fun chooseTier(tier: app.hushpod.playback.PolicySourceTier) {
         if (tier == activeTier) return
         val prevTier = activeTier
         selectedTier = tier
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         scope.launch {
-            if (prevTier == app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF && episodeId.isNotBlank()) {
+            if (prevTier == app.hushpod.playback.PolicySourceTier.EPISODE_ONE_OFF && episodeId.isNotBlank()) {
                 app.hushpod.background.HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
                     it.copy(speed = null)
                 }
             }
             when (tier) {
-                app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF -> {
+                app.hushpod.playback.PolicySourceTier.EPISODE_ONE_OFF -> {
                     if (episodeId.isNotBlank()) {
                         app.hushpod.background.HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
                             it.copy(speed = clampSpeed(speed))
                         }
                     }
                 }
-                app.hushpod.scanner.PolicySourceTier.STATION -> {
-                    activeStation?.station?.let { st ->
-                        val target = st.speed ?: clampSpeed(speed)
-                        db.stations().upsertStation(st.copy(speed = target, updatedAt = System.currentTimeMillis()))
-                        speed = target
-                        vm.setPlaybackSpeed(target)
-                    }
-                }
-                app.hushpod.scanner.PolicySourceTier.PODCAST -> {
+                app.hushpod.playback.PolicySourceTier.PODCAST -> {
                     if (!origin.isNullOrBlank()) {
                         settingsRepository.behavior.setPodcastPlaybackSpeed(origin, clampSpeed(speed))
                     }
                 }
-                app.hushpod.scanner.PolicySourceTier.GLOBAL -> {
-                    if (!origin.isNullOrBlank() && prevTier == app.hushpod.scanner.PolicySourceTier.PODCAST) {
+                app.hushpod.playback.PolicySourceTier.GLOBAL -> {
+                    if (!origin.isNullOrBlank() && prevTier == app.hushpod.playback.PolicySourceTier.PODCAST) {
                         settingsRepository.behavior.setPodcastPlaybackSpeed(origin, 0f)
-                    }
-                    if (prevTier == app.hushpod.scanner.PolicySourceTier.STATION) {
-                        activeStation?.station?.let { st ->
-                            db.stations().upsertStation(st.copy(speed = null, updatedAt = System.currentTimeMillis()))
-                        }
                     }
                     val global = app.hushpod.background.PlaybackSpeedResolver.resolve(null, globalSpeed)
                     speed = global
@@ -223,7 +200,7 @@ fun MediaPlayerSpeedBottomSheet(
 
             Spacer(Modifier.height(12.dp))
 
-            if (!origin.isNullOrBlank() || activeStation != null || episodeId.isNotBlank()) {
+            if (!origin.isNullOrBlank() || episodeId.isNotBlank()) {
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -232,38 +209,30 @@ fun MediaPlayerSpeedBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FilterChip(
-                        selected = activeTier == app.hushpod.scanner.PolicySourceTier.GLOBAL,
-                        onClick = { chooseTier(app.hushpod.scanner.PolicySourceTier.GLOBAL) },
+                        selected = activeTier == app.hushpod.playback.PolicySourceTier.GLOBAL,
+                        onClick = { chooseTier(app.hushpod.playback.PolicySourceTier.GLOBAL) },
                         label = { Text("All podcasts") }
                     )
                     if (!origin.isNullOrBlank()) {
                         FilterChip(
-                            selected = activeTier == app.hushpod.scanner.PolicySourceTier.PODCAST,
-                            onClick = { chooseTier(app.hushpod.scanner.PolicySourceTier.PODCAST) },
+                            selected = activeTier == app.hushpod.playback.PolicySourceTier.PODCAST,
+                            onClick = { chooseTier(app.hushpod.playback.PolicySourceTier.PODCAST) },
                             label = { Text("This podcast") }
-                        )
-                    }
-                    if (activeStation != null) {
-                        FilterChip(
-                            selected = activeTier == app.hushpod.scanner.PolicySourceTier.STATION,
-                            onClick = { chooseTier(app.hushpod.scanner.PolicySourceTier.STATION) },
-                            label = { Text("Station: ${activeStation.station.name}") }
                         )
                     }
                     if (episodeId.isNotBlank()) {
                         FilterChip(
-                            selected = activeTier == app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF,
-                            onClick = { chooseTier(app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF) },
+                            selected = activeTier == app.hushpod.playback.PolicySourceTier.EPISODE_ONE_OFF,
+                            onClick = { chooseTier(app.hushpod.playback.PolicySourceTier.EPISODE_ONE_OFF) },
                             label = { Text("This episode") }
                         )
                     }
                 }
                 Text(
                     text = when (activeTier) {
-                        app.hushpod.scanner.PolicySourceTier.EPISODE_ONE_OFF -> "Temporary override for this episode only."
-                        app.hushpod.scanner.PolicySourceTier.STATION -> "Overrides podcast & global speed while tuned to ${activeStation?.station?.name ?: "this station"}."
-                        app.hushpod.scanner.PolicySourceTier.PODCAST -> "This podcast plays at its own speed."
-                        app.hushpod.scanner.PolicySourceTier.GLOBAL -> "Used by every podcast without a station or podcast speed."
+                        app.hushpod.playback.PolicySourceTier.EPISODE_ONE_OFF -> "Temporary override for this episode only."
+                        app.hushpod.playback.PolicySourceTier.PODCAST -> "This podcast plays at its own speed."
+                        app.hushpod.playback.PolicySourceTier.GLOBAL -> "Used by every podcast without a podcast speed."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

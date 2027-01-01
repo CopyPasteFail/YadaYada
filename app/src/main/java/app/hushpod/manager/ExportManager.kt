@@ -7,7 +7,6 @@ import app.hushpod.backup.portable
 import app.hushpod.api.opml.model.OpmlBody
 import app.hushpod.api.opml.model.OpmlFile
 import app.hushpod.api.opml.model.OpmlHead
-import app.hushpod.scanner.StationPortabilityManager
 import java.io.File
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -22,13 +21,6 @@ class ExportManager(
     ): Pair<File, Int> {
         val subscriptions = db.podcastSubscriptions().allSortedByLastUpdate()
         val podcasts = subscriptions.map { it.podcast }.filter { it.portable() }.map { it.copy(link = "") }
-        val stations = db.stations().getActiveStationsSync()
-
-        val outlines = StationPortabilityManager.buildOpmlOutlinesWithStations(
-            podcasts = podcasts,
-            stations = stations,
-            excludePrivateFeeds = true
-        )
 
         val dateCreated = ZonedDateTime.now().format(
             DateTimeFormatter.ofPattern("d MMM yy HH:mm:ss Z", Locale.US)
@@ -37,11 +29,11 @@ class ExportManager(
         val opmlFile = OpmlFile(
             version = "2.0",
             head = OpmlHead(
-                title = "Yada Yada Subscriptions & Stations",
+                title = "Yada Yada Subscriptions",
                 dateCreated = dateCreated
             ),
             body = OpmlBody(
-                outlines = outlines
+                outlines = podcasts.map { it.toOpmlOutline() }
             )
         )
 

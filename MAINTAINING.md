@@ -84,7 +84,7 @@ adb devices
 adb install -r YadaYada-0.1.0.apk
 ```
 
-- Import OPML, add another show normally, download in the background, then play offline. Check Off, Mark only, Auto-skip and Undo. Test a host-read promotion, several fast ads, a cross-promotion and clean speech about a product. Record missed ads and seconds of editorial speech lost.
+- Import OPML, add another show normally, download in the background, then play offline. Check Off, Manual skip, Auto-skip and Undo. Test a host-read promotion, several fast ads, a cross-promotion and clean speech about a product. Record missed ads and seconds of editorial speech lost.
 - Confirm that a stream and a replacement file with a different digest never reuse old skips. Try cancellation, model download interruption, playback before analysis completes and low storage.
 - Pair a PC, verify its fingerprint, then try the wrong certificate and wrong token. Shut down the PC, change Wi-Fi and interrupt an active job. Check Auto fallback and verify that private shows stay local.
 - Test backup on a disposable device using synthetic credentials. Restore to a new install. Verify public subscriptions, preferences, matching episode progress, history and queue after refresh. Verify there is no bulk download, credential, saved token, transcript, audio or model in the snapshot. Check the OPML omission count.

@@ -3,7 +3,7 @@ package app.hushpod.background.work
 import android.content.Context
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.storage.AutoMuteDatabase
-import app.hushpod.scanner.StationPortabilityManager
+import app.hushpod.backup.FeedPrivacy
 import kotlinx.coroutines.flow.first
 import android.util.Log
 import app.hushpod.api.db.AppDatabase
@@ -113,7 +113,7 @@ class PodcastEpisodeDownloadWork(
                     ?: settings.adPolicyMode.first()
                 val wordMuting = settings.podcastWordMuting(episode.origin).first()
                     ?: settings.wordMutingEnabled.first()
-                val privateFeed = podcastModel == null || StationPortabilityManager.isPrivatePodcast(podcastModel) ||
+                val privateFeed = podcastModel == null || FeedPrivacy.isPrivatePodcast(podcastModel) ||
                     !canSendMediaLinks(episode.audioUrl, episode.transcriptUrl, episode.chaptersUrl)
                 val effectiveDownloadMethod = downloadAnalysisMethod(
                     requested = downloadMethod,

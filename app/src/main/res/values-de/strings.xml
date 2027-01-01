@@ -56,7 +56,6 @@
     <string name="common_info">Info</string>
     <string name="common_invalid_credentials">Ungültige Anmeldedaten</string>
     <string name="common_language_code">Sprachcode</string>
-    <string name="common_negative">Negativ</string>
     <string name="common_new_uppercase">NEU</string>
     <string name="common_order_by">Sortieren nach</string>
     <string name="common_password">Passwort</string>
@@ -84,16 +83,29 @@
     <string name="dialog_delete_confirmation_text">Möchtest du » %1$s « wirklich löschen?</string>
     <string name="dialog_edit_list_title">Liste bearbeiten</string>
 
+    <string name="episodes_no">Nein</string>
+    <string name="episodes_any">Egal</string>
+    <string name="episodes_sort">Sortieren</string>
+    <string name="episodes_search">Folgen suchen</string>
+    <string name="episodes_clear_search">Suche löschen</string>
+    <string name="episodes_clear">Löschen</string>
+    <string name="episodes_show_all">Alle Folgen anzeigen</string>
+    <string name="episodes_filter_title">Folgen filtern</string>
+    <string name="episodes_reset">Zurücksetzen</string>
+    <string name="episodes_apply">Filter anwenden</string>
+    <string name="episodes_match_any">Einer der gewählten Zustände genügt</string>
+    <string name="episodes_either">%1$s oder %2$s</string>
+    <string name="episodes_unplayed">Ungehört</string>
+    <string name="episodes_in_progress">Angefangen</string>
+    <string name="episodes_playing">Läuft</string>
+    <string name="episodes_download_percent">Wird heruntergeladen %1$d %%</string>
+    <string name="episodes_processing_percent">Verarbeitung %1$d %%</string>
     <string name="filter_downloaded">Heruntergeladen</string>
     <string name="filter_downloaded_inverted">Nicht heruntergeladen</string>
     <string name="filter_favorite">Favoritisiert</string>
     <string name="filter_favorite_inverted">Nicht favoritisiert</string>
     <string name="filter_new">Neu</string>
     <string name="filter_new_inverted">Nicht neu</string>
-    <string name="filter_paused">Pausiert</string>
-    <string name="filter_paused_inverted">Nicht pausiert</string>
-    <string name="filter_played">Gehört</string>
-    <string name="filter_played_inverted">Nicht gehört</string>
 
     <string name="form_description">Beschreibung</string>
     <string name="form_name">Name</string>
@@ -161,7 +173,6 @@
     <string name="route_new_episodes_empty_title">"Du bist auf dem neusten Stand "</string>
     <string name="route_podcast_empty_text">Dieser Podcast hat bisher keine Episoden veröffentlicht. . Schaue später noch einmal vorbei.</string>
     <string name="route_podcast_empty_title">Bisher keine Episoden</string>
-    <string name="route_podcast_search_empty_text">Versuche eine andere Suchanfrage oder passe deine Filter an.</string>
     <string name="route_podcast_search_empty_title">Keine Treffer</string>
     <string name="route_podcast_settings">Podcast-Einstellungen</string>
     <string name="route_restore">Vom Backup wiederherstellen</string>
@@ -337,13 +348,7 @@
     <string name="car_error_offline">Streamen ist gerade nicht möglich. Lade Episoden auf dein Handy herunter, um offline zu hören.</string>
     <string name="car_error_file_missing">Der Download dieser Episode fehlt. Lade sie erneut auf dein Handy herunter, wenn es sicher ist.</string>
     <string name="car_error_generic">Diese Episode kann gerade nicht abgespielt werden. Sieh in Yada Yada auf deinem Handy nach, wenn es sicher ist.</string>
-    <string name="car_tab_stations">Sender</string>
-    <string name="car_station_on_air">Auf Sendung · %1$s</string>
-    <plurals name="car_station_episodes">
-        <item quantity="one">%1$d Episode</item>
-        <item quantity="other">%1$d Episoden</item>
-    </plurals>
-    <string name="car_station_episodes_unlimited">∞ Episoden</string>
+
     <string name="car_duration_hours_minutes">%1$d Std %2$d Min</string>
     <string name="car_duration_hours">%1$d Std</string>
     <string name="car_duration_minutes">%1$d Min</string>

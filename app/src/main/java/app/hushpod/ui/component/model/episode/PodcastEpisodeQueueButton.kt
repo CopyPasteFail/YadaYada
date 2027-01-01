@@ -51,21 +51,18 @@ fun PodcastEpisodeQueueButton(
 ) {
     val context = LocalContext.current
     val db = LocalDatabase.current
-    val settingsRepository = LocalSettingsRepository.current
     val vm = viewModel<MediaPlayerViewModel>()
     val scope = rememberCoroutineScope()
     // Snackbar texts are read when shown; LocalResources follows a language change.
     val resources = LocalResources.current
-    val snackbarHostState = app.hushpod.ui.scanner.LocalRootSnackbarHostState.current
+    val snackbarHostState = app.hushpod.ui.LocalRootSnackbarHostState.current
 
-    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
     val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
     val activeSource = remember(activeSourceRaw) { PlaybackStatePrefs.parseSource(activeSourceRaw) }
-    val activeStation = app.hushpod.ui.scanner.LocalActiveScannerStation.current
     val activePlaylistId = (activeSource as? ActivePlaybackSource.Playlist)?.listId
     var activePlaylist by remember(activePlaylistId) { mutableStateOf<ListModel?>(null) }
-    LaunchedEffect(scannerEnabled, activePlaylistId) {
-        activePlaylist = if (scannerEnabled && activePlaylistId != null) {
+    LaunchedEffect(activePlaylistId) {
+        activePlaylist = if (activePlaylistId != null) {
             withContext(Dispatchers.IO) { db.lists().getSync(activePlaylistId) }
         } else null
     }
@@ -112,26 +109,11 @@ fun PodcastEpisodeQueueButton(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false }
             ) {
-                val outsideUpNext = scannerEnabled && (activeStation != null || activePlaylist != null)
-                if (scannerEnabled && activeStation != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.scanner_play_next_in_station, activeStation.station.name)) },
-                        leadingIcon = {
-                            Icon(Icons.Rounded.Radio, contentDescription = null)
-                        },
-                        onClick = {
-                            showMenu = false
-                            scope.launch {
-                                onBeforeEnqueue?.invoke()
-                                vm.playNextInStation(context, activeStation.station.id, bundle)
-                            }
-                        }
-                    )
-                    HorizontalDivider()
-                } else if (scannerEnabled && activePlaylist != null && activePlaylist?.isSystemList == false) {
+                val outsideUpNext = activePlaylist != null
+                if (activePlaylist != null && activePlaylist?.isSystemList == false) {
                     val pl = activePlaylist!!
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.scanner_add_to_playlist, pl.name)) },
+                        text = { Text(stringResource(R.string.playback_add_to_playlist, pl.name)) },
                         leadingIcon = {
                             Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
                         },
@@ -154,7 +136,7 @@ fun PodcastEpisodeQueueButton(
                                 }
                                 // Confirmed like the swipe to the playlist: a snackbar, with Undo when it was added.
                                 val message = resources.getString(
-                                    if (inserted != null) R.string.scanner_added_to_playlist else R.string.scanner_already_in_playlist,
+                                    if (inserted != null) R.string.playback_added_to_playlist else R.string.playback_already_in_playlist,
                                     pl.name
                                 )
                                 val host = snackbarHostState
@@ -186,7 +168,7 @@ fun PodcastEpisodeQueueButton(
                     text = {
                         Text(
                             stringResource(
-                                if (outsideUpNext) R.string.scanner_play_next_in_up_next else R.string.scanner_play_next
+                                if (outsideUpNext) R.string.playback_play_next_in_up_next else R.string.playback_play_next
                             )
                         )
                     },
@@ -205,7 +187,7 @@ fun PodcastEpisodeQueueButton(
                     text = {
                         Text(
                             stringResource(
-                                if (outsideUpNext) R.string.scanner_play_last_in_up_next else R.string.scanner_play_last
+                                if (outsideUpNext) R.string.playback_play_last_in_up_next else R.string.playback_play_last
                             )
                         )
                     },

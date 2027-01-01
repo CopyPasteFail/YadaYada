@@ -14,7 +14,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Android Auto: episode rows inside stations, Up Next while a station plays, resuming, the Speed icon. */
 class CarBrowseAndResumeTest {
 
     // ---- episode ids ----
@@ -26,12 +25,7 @@ class CarBrowseAndResumeTest {
     }
 
     @Test
-    fun `a row inside a station or playlist keeps its channel`() {
-        val stationRow = CarIds.channelEpisode(CarIds.station("6f1c-uuid"), "ep1")
-        assertEquals("station:6f1c-uuid/episode:ep1", stationRow)
-        assertEquals(CarIds.EpisodeRef("ep1", "station:6f1c-uuid"), CarIds.parseEpisode(stationRow))
-        assertEquals("ep1", CarIds.episodeIdOf(stationRow))
-
+    fun `a row inside a playlist keeps its channel`() {
         val listRow = CarIds.channelEpisode(CarIds.playlist(-2), "ep2")
         assertEquals(CarIds.EpisodeRef("ep2", "list:-2"), CarIds.parseEpisode(listRow))
         assertEquals(ActivePlaybackSource.Playlist(-2), CarIds.channelSource("list:-2"))
@@ -39,12 +33,14 @@ class CarBrowseAndResumeTest {
 
     @Test
     fun `an episode id with a slash stays whole`() {
-        assertEquals("a/b:c", CarIds.episodeIdOf("station:s1/episode:a/b:c"))
+        assertEquals("a/b:c", CarIds.episodeIdOf("list:1/episode:a/b:c"))
     }
 
     @Test
     fun `other ids are not episodes`() {
         assertNull(CarIds.parseEpisode("station:s1"))
+        assertNull(CarIds.parseEpisode("station:s1/episode:e"))
+        assertNull(CarIds.channelSource("station:s1"))
         assertNull(CarIds.parseEpisode("list:4"))
         assertNull(CarIds.parseEpisode("podcast:https://feed"))
         assertNull(CarIds.parseEpisode("channel:up_next"))
@@ -56,13 +52,11 @@ class CarBrowseAndResumeTest {
 
     @Test
     fun `channel lists are told apart from their rows`() {
-        assertEquals(ActivePlaybackSource.Station("s1"), CarIds.channelSource("station:s1"))
         assertEquals(ActivePlaybackSource.Playlist(4), CarIds.channelSource("list:4"))
         assertNull(CarIds.channelSource("station:s1/episode:e"))
         assertNull(CarIds.channelSource("list:4/episode:e"))
         assertNull(CarIds.channelSource("list:x"))
         assertNull(CarIds.channelSource("station:"))
-        assertTrue(CarIds.isChannelList("station:s1"))
         assertFalse(CarIds.isChannelList("station:s1/episode:e"))
         assertFalse(CarIds.isChannelList("episode:e"))
     }
@@ -70,7 +64,6 @@ class CarBrowseAndResumeTest {
     @Test
     fun `each source has its car list`() {
         assertEquals(CarIds.CHANNEL_UP_NEXT, CarIds.channel(ActivePlaybackSource.UpNext))
-        assertEquals("station:s1", CarIds.channel(ActivePlaybackSource.Station("s1")))
         assertEquals("list:4", CarIds.channel(ActivePlaybackSource.Playlist(4)))
     }
 
@@ -89,10 +82,10 @@ class CarBrowseAndResumeTest {
     }
 
     @Test
-    fun `while a station plays, Up Next starts with the episode left partway`() {
+    fun `while a playlist plays, Up Next starts with the episode left partway`() {
         val pick = CarSections.upNextPick(
             upNextActive = false,
-            playerEpisodeId = "station-episode",
+            playerEpisodeId = "playlist-episode",
             queuedIds = listOf("q1", "left", "q2"),
             lastUpNextEpisodeId = "left"
         )
@@ -101,10 +94,10 @@ class CarBrowseAndResumeTest {
     }
 
     @Test
-    fun `while a station plays with nothing left partway, Up Next is the saved queue`() {
+    fun `while a playlist plays with nothing left partway, Up Next is the saved queue`() {
         val pick = CarSections.upNextPick(
             upNextActive = false,
-            playerEpisodeId = "station-episode",
+            playerEpisodeId = "playlist-episode",
             queuedIds = listOf("q1"),
             lastUpNextEpisodeId = null
         )
@@ -142,10 +135,10 @@ class CarBrowseAndResumeTest {
     @Test
     fun `a short host still drops Downloads then New, wherever they were moved`() {
         val ordered = CarSections.orderTabs(
-            listOf(CarIds.TAB_STATIONS, CarIds.TAB_NEW, CarIds.TAB_PODCASTS, CarIds.TAB_DOWNLOADS),
-            listOf(CarIds.TAB_DOWNLOADS, CarIds.TAB_PODCASTS, CarIds.TAB_STATIONS, CarIds.TAB_NEW)
+            listOf(CarIds.TAB_UP_NEXT, CarIds.TAB_NEW, CarIds.TAB_PODCASTS, CarIds.TAB_DOWNLOADS),
+            listOf(CarIds.TAB_DOWNLOADS, CarIds.TAB_PODCASTS, CarIds.TAB_UP_NEXT, CarIds.TAB_NEW)
         ) { it }
-        assertEquals(listOf(CarIds.TAB_PODCASTS, CarIds.TAB_STATIONS, CarIds.TAB_NEW), CarSections.tabsWithin(ordered, 3) { it })
+        assertEquals(listOf(CarIds.TAB_PODCASTS, CarIds.TAB_UP_NEXT, CarIds.TAB_NEW), CarSections.tabsWithin(ordered, 3) { it })
     }
 
     // ---- resuming ----

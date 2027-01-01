@@ -99,7 +99,7 @@ class FullSynchronizationWorker(
                         lastUpdate = action.timestampUnix
                     )
                     if (isPlayed) {
-                        app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, episode.episode.id)
+                        app.hushpod.playback.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, episode.episode.id)
                     }
 
                     Log.d(

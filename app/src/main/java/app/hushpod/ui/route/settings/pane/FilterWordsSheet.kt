@@ -27,9 +27,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.hushpod.R
 import app.hushpod.automute.matcher.BuiltInFilters
 import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
@@ -153,8 +155,8 @@ fun FilterWordsSheet(
                 }
                 FilterWordsSheetKind.OTHER -> {
                     FilterWordsSection(
-                        title = "Explicit content · " + if (filters.explicit) "on" else "off",
-                        subtitle = "Sexual terms",
+                        title = stringResource(R.string.oobe_filter_explicit) + if (filters.explicit) " · on" else " · off",
+                        subtitle = stringResource(R.string.oobe_filter_explicit_body),
                         words = BuiltInFilters.EXPLICIT.filter { it.shown }.map { if (showWords) it.pattern else maskWord(it.pattern) },
                         active = filters.explicit
                     )

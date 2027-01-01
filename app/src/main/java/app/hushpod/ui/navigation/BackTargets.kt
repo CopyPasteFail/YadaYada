@@ -3,18 +3,16 @@ package app.hushpod.ui.navigation
 import androidx.navigation3.runtime.NavKey
 
 /**
- * Turns the saved startup destination ("HOME", "SCANNER", "DISCOVER", "LIST:12", …) into a nav key.
- * Falls back to [Home] if Scanner is disabled or the value is unknown.
+ * Turns the saved startup destination ("HOME", "DISCOVER", "LIST:12", …) into a nav key.
+ * Anything unknown or broken falls back to [Home].
  */
-fun parseStartupDestination(raw: String?, scannerEnabled: Boolean = true): NavKey {
+fun parseStartupDestination(raw: String?): NavKey {
     val dest = raw?.trim().orEmpty()
     if (dest.startsWith("LIST:")) {
         val id = dest.removePrefix("LIST:").toIntOrNull()
         return if (id != null) List(id) else Home
     }
-    val item = runCatching { NavBarItems.valueOf(dest) }.getOrNull() ?: return Home
-    if (item == NavBarItems.SCANNER && !scannerEnabled) return Home
-    return item.navKey
+    return runCatching { NavBarItems.valueOf(dest).navKey }.getOrNull() ?: Home
 }
 
 /** What Back should do with the list-pane back stack. */

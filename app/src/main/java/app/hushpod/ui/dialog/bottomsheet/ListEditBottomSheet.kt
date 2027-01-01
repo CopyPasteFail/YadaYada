@@ -33,12 +33,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.hushpod.R
-import app.hushpod.scanner.ScannerPalette
 import app.hushpod.ui.component.layout.ErrorLayout
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
-import app.hushpod.ui.scanner.CustomStationColorDialog
-import app.hushpod.ui.scanner.ScannerIconPickerSheet
 import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.list.ListEditBottomSheetUIState
 import app.hushpod.ui.vm.list.ListEditBottomSheetViewModel
@@ -66,8 +63,6 @@ fun ListEditBottomSheet(
     if(!state.shown.value) return
 
     val db = LocalDatabase.current
-    val settingsRepository = LocalSettingsRepository.current
-    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
     val vm = remember(state.listId.intValue) { ListEditBottomSheetViewModel() }
 
     val list by remember(db, state.listId.intValue) {
@@ -77,8 +72,6 @@ fun ListEditBottomSheet(
     val isSystemList = list?.isSystemList == true
     val systemListLabel = list?.systemList()?.label?.let { stringResource(it) }
 
-    var showIconPicker by remember { mutableStateOf(false) }
-    var showCustomColorDialog by remember { mutableStateOf(false) }
     var hydratedListId by remember(state.listId.intValue) { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(list?.id) {
@@ -87,9 +80,6 @@ fun ListEditBottomSheet(
         hydratedListId = loaded.id
         vm.name.value = loaded.name
         vm.description.value = loaded.description
-        vm.iconId.value = loaded.iconId ?: "Headphones"
-        vm.accentColor.value = loaded.accentColor ?: "#D0BCFF"
-        vm.showOnScanner.value = loaded.showOnScanner
         vm.removePlayed.value = if (loaded.isSystemList) false else loaded.removePlayed
     }
 
@@ -101,7 +91,6 @@ fun ListEditBottomSheet(
         state.hide()
     }
 
-    val palette = remember(vm.accentColor.value) { ScannerPalette.derive(vm.accentColor.value) }
 
     ModalBottomSheet(
         onDismissRequest = { state.hide() },
@@ -169,17 +158,9 @@ fun ListEditBottomSheet(
                             )
                         }
 
-                        PlaylistAppearanceAndScannerControls(
-                            scannerEnabled = scannerEnabled,
+                        PlaylistOptions(
                             isSystemList = isSystemList,
-                            iconId = vm.iconId.value,
-                            accentColor = vm.accentColor.value,
-                            showOnScanner = vm.showOnScanner.value,
                             removePlayed = vm.removePlayed.value,
-                            onPickIcon = { showIconPicker = true },
-                            onSelectColor = { vm.accentColor.value = it },
-                            onPickCustomColor = { showCustomColorDialog = true },
-                            onShowOnScannerChange = { vm.showOnScanner.value = it },
                             onRemovePlayedChange = { vm.removePlayed.value = it }
                         )
 
@@ -202,29 +183,5 @@ fun ListEditBottomSheet(
                 }
             }
         }
-    }
-
-    if (showIconPicker && !isSystemList) {
-        ScannerIconPickerSheet(
-            selectedIconId = vm.iconId.value,
-            accentColor = palette.accent,
-            containerColor = palette.container,
-            onSelect = {
-                vm.iconId.value = it
-                showIconPicker = false
-            },
-            onDismiss = { showIconPicker = false }
-        )
-    }
-
-    if (showCustomColorDialog) {
-        CustomStationColorDialog(
-            initialHex = vm.accentColor.value,
-            onApply = {
-                vm.accentColor.value = it
-                showCustomColorDialog = false
-            },
-            onDismiss = { showCustomColorDialog = false }
-        )
     }
 }

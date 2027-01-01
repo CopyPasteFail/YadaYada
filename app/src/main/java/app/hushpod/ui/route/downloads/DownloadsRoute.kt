@@ -1,6 +1,5 @@
 package app.hushpod.ui.route.downloads
 
-import app.hushpod.ui.theme.expressiveMenuShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +13,6 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material3.TopAppBar
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,7 +41,6 @@ import app.hushpod.R
 import app.hushpod.api.db.model.PodcastEpisodeBundle
 import app.hushpod.api.db.model.PodcastEpisodeDownloadState
 import app.hushpod.api.db.model.PodcastEpisodeModel
-import app.hushpod.api.db.model.SystemLists
 import app.hushpod.ui.component.common.BackButton
 import app.hushpod.ui.component.layout.InfoLayout
 import app.hushpod.ui.component.media.FloatingMediaPlayerSpacer
@@ -127,13 +124,6 @@ fun DownloadsRoute(
         topBar = {
             // I14: M3 Expressive flexible top bar like Home's: centred title, count and size as
             // a subtitle, one primary action and the rest in an overflow menu.
-            val settingsRepo = app.hushpod.ui.helper.LocalSettingsRepository.current
-            val scannerEnabled by settingsRepo.scanner.scannerEnabled.collectAsState(initial = true)
-            val showPlaylistsOnScanner by settingsRepo.scanner.showPlaylistsOnScanner.collectAsState(initial = true)
-            val filterListRow by remember(db) { db.lists().get(SystemLists.DOWNLOADS.id) }.collectAsState(initial = null)
-            val shownOnScanner = filterListRow?.showOnScanner == true
-            val onScannerActive = scannerEnabled && showPlaylistsOnScanner && shownOnScanner
-            val filterTitle = stringResource(R.string.route_downloads)
             var showOverflowMenu by remember { androidx.compose.runtime.mutableStateOf(false) }
             TopAppBar(
                 scrollBehavior = scrollBehavior,
@@ -143,48 +133,37 @@ fun DownloadsRoute(
                 },
                 title = {
                     Text(
-                        text = filterTitle,
+                        text = stringResource(R.string.route_downloads),
                         modifier = Modifier.semantics { heading() }
                     )
                 },
                 subtitle = {
                     val count = pager.itemCount
-                    if (count > 0 || onScannerActive) {
+                    if (count > 0) {
                         val countText = "$count ${if (count == 1) "episode" else "episodes"}"
-                        val base = if (count > 0 && totalSize.value > 0L) "$countText · ${formatFileSize(totalSize.value)}" else if (count > 0) countText else ""
                         Text(
-                            text = when {
-                                base.isNotEmpty() && onScannerActive -> "$base · On Scanner"
-                                onScannerActive -> "On Scanner"
-                                else -> base
-                            },
+                            text = if (totalSize.value > 0L) "$countText · ${formatFileSize(totalSize.value)}" else countText,
                             maxLines = 1
                         )
                     }
                 },
                 actions = {
-                    if (pager.itemCount > 0) {
+                    if(pager.itemCount > 0) {
                         app.hushpod.ui.component.common.BubbleButton(
                             icon = androidx.compose.material.icons.Icons.Rounded.PlayArrow,
                             contentDescription = "Play all"
                         ) {
-                            if (scannerEnabled && shownOnScanner) {
-                                playerVm.tuneSource("list:${SystemLists.DOWNLOADS.id}", autoPlay = true)
-                            } else {
-                                val episodes = pager.itemSnapshotList.items
-                                    .mapNotNull { item ->
-                                        val ep = item.episode ?: return@mapNotNull null
-                                        if (item.download.state != PodcastEpisodeDownloadState.DOWNLOADED.value) return@mapNotNull null
-                                        PodcastEpisodeBundle(ep, item.playState, item.download)
-                                    }
-                                if (episodes.isNotEmpty()) {
-                                    playerVm.play(context, episodes.first())
-                                    episodes.drop(1).forEach { playerVm.enqueue(context, it) }
+                            val episodes = pager.itemSnapshotList.items
+                                .mapNotNull { item ->
+                                    val ep = item.episode ?: return@mapNotNull null
+                                    if (item.download.state != PodcastEpisodeDownloadState.DOWNLOADED.value) return@mapNotNull null
+                                    PodcastEpisodeBundle(ep, item.playState, item.download)
                                 }
+                            if(episodes.isNotEmpty()) {
+                                playerVm.play(context, episodes.first())
+                                episodes.drop(1).forEach { playerVm.enqueue(context, it) }
                             }
                         }
-                    }
-                    if (pager.itemCount > 0 || scannerEnabled) {
                         androidx.compose.foundation.layout.Box {
                             androidx.compose.material3.IconButton(onClick = { showOverflowMenu = true }) {
                                 androidx.compose.material3.Icon(
@@ -193,60 +172,30 @@ fun DownloadsRoute(
                                 )
                             }
                             androidx.compose.material3.DropdownMenu(
-                                shape = expressiveMenuShape,
                                 expanded = showOverflowMenu,
                                 onDismissRequest = { showOverflowMenu = false }
                             ) {
-                                if (pager.itemCount > 0) {
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("Add all to Up Next") },
-                                        leadingIcon = {
-                                            androidx.compose.material3.Icon(
-                                                androidx.compose.material.icons.Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                                contentDescription = null
-                                            )
-                                        },
-                                        onClick = {
-                                            showOverflowMenu = false
-                                            pager.itemSnapshotList.items
-                                                .mapNotNull { item ->
-                                                    val ep = item.episode ?: return@mapNotNull null
-                                                    if (item.download.state != PodcastEpisodeDownloadState.DOWNLOADED.value) return@mapNotNull null
-                                                    PodcastEpisodeBundle(ep, item.playState, item.download)
-                                                }
-                                                .forEach {
-                                                    playerVm.enqueue(context, it)
-                                                }
-                                        }
-                                    )
-                                }
-                                if (scannerEnabled) {
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text(if (shownOnScanner) "Hide from Scanner" else "Show on Scanner") },
-                                        leadingIcon = {
-                                            androidx.compose.material3.Icon(
-                                                Icons.Rounded.Radio,
-                                                contentDescription = null
-                                            )
-                                        },
-                                        onClick = {
-                                            showOverflowMenu = false
-                                            scope.launch {
-                                                db.lists().setSmartFilterOnScanner(
-                                                    id = SystemLists.DOWNLOADS.id,
-                                                    name = filterTitle,
-                                                    iconId = "Downloads",
-                                                    accentColor = "#86EFAC",
-                                                    syncUuid = "system-list-downloads",
-                                                    showOnScanner = !shownOnScanner
-                                                )
-                                                snackbarHostState.showSnackbar(
-                                                    if (!shownOnScanner) "Added to Scanner dial" else "Removed from Scanner dial"
-                                                )
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text("Add all to Up Next") },
+                                    leadingIcon = {
+                                        androidx.compose.material3.Icon(
+                                            androidx.compose.material.icons.Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        pager.itemSnapshotList.items
+                                            .mapNotNull { item ->
+                                                val ep = item.episode ?: return@mapNotNull null
+                                                if (item.download.state != PodcastEpisodeDownloadState.DOWNLOADED.value) return@mapNotNull null
+                                                PodcastEpisodeBundle(ep, item.playState, item.download)
                                             }
-                                        }
-                                    )
-                                }
+                                            .forEach {
+                                                playerVm.enqueue(context, it)
+                                            }
+                                    }
+                                )
                                 if (playedDownloads.isNotEmpty()) {
                                     androidx.compose.material3.DropdownMenuItem(
                                         text = { Text("Remove played downloads") },
@@ -324,21 +273,13 @@ fun DownloadsRoute(
                                 val liveProgress = remember(episode.id) {
                                     app.hushpod.api.download.DownloadTracker.observe(episode.id)
                                 }.collectAsState(initial = null).value
-                                val badgeColors = when (bundle.download.state) {
-                                    PodcastEpisodeDownloadState.DOWNLOADING.value ->
-                                        MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-                                    PodcastEpisodeDownloadState.FAILED.value ->
-                                        MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-                                    else ->
-                                        MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.onSurfaceVariant
-                                }
                                 Surface(
-                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-                                    color = badgeColors.first,
-                                    contentColor = badgeColors.second
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    contentColor = MaterialTheme.colorScheme.onSecondary
                                 ) {
                                     Text(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        modifier = Modifier.padding(8.dp),
                                         text = when(bundle.download.state) {
                                             PodcastEpisodeDownloadState.DOWNLOADING.value ->
                                                 formatFileSize(liveProgress?.progressBytes ?: bundle.download.progress)
@@ -347,7 +288,7 @@ fun DownloadsRoute(
                                             else ->
                                                 formatFileSize(bundle.download.size)
                                         },
-                                        style = Typography.labelSmall.copy(fontFeatureSettings = "tnum")
+                                        style = Typography.bodyMedium
                                     )
                                 }
                             }

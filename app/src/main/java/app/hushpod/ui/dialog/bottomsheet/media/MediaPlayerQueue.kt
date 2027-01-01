@@ -54,14 +54,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.hushpod.R
+import app.hushpod.background.ActivePlaybackSource
+import app.hushpod.background.PlaybackStatePrefs
 import app.hushpod.ui.component.common.SheetOverscroll
 import app.hushpod.ui.component.common.SwitchableDynamicMaterialExpressiveTheme
 import app.hushpod.ui.component.media.MediaItemListItem
 import app.hushpod.ui.dialog.ShimmerAsyncImage
+import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.MediaPlayerViewModel
@@ -139,8 +144,18 @@ internal fun UpNextQueueList(
     var showClearDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
+    val source by PlaybackStatePrefs.activeSourceFlow.collectAsState()
+    val playlist = PlaybackStatePrefs.parseSource(source) as? ActivePlaybackSource.Playlist
+    val db = LocalDatabase.current
+    val playlistName = playlist?.let {
+        remember(db, it.listId) { db.lists().get(it.listId) }.collectAsState(null).value?.name
+    }
+    val removedMessage = stringResource(
+        if (playlist == null) R.string.lineup_undo_removed_from_up_next else R.string.playback_removed_from_queue
+    )
+    val undo = stringResource(R.string.playback_action_undo)
     val hasNowPlayingCard = showNowPlayingCard && vm.mediaMetadata != null
-    val headerCount = (if (showHeader) 1 else 0) + (if (hasNowPlayingCard) 1 else 0)
+    val headerCount = listOf(showHeader, hasNowPlayingCard, playlist != null).count { it }
 
     val localQueue = remember { androidx.compose.runtime.mutableStateListOf<androidx.media3.common.MediaItem>() }
     var isDragging by remember { mutableStateOf(false) }
@@ -204,6 +219,13 @@ internal fun UpNextQueueList(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             contentPadding = PaddingValues(16.dp)
         ) {
+            if (playlist != null) {
+                item(key = "RETURN_TO_QUEUE") {
+                    TextButton(onClick = { vm.tuneSource(PlaybackStatePrefs.SOURCE_UP_NEXT, autoPlay = vm.playWhenReady) }) {
+                        Text(stringResource(R.string.playback_return_to_queue))
+                    }
+                }
+            }
             if (showHeader) {
                 item(key = "HEADER") {
                     Row(
@@ -213,9 +235,9 @@ internal fun UpNextQueueList(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(
-                                text = "Up Next",
+                                text = playlistName ?: stringResource(R.string.route_up_next),
                                 style = Typography.headlineMediumEmphasized
                             )
                             Text(
@@ -367,17 +389,18 @@ internal fun UpNextQueueList(
                                     if (removedQueuePos in localQueue.indices) {
                                         localQueue.removeAt(removedQueuePos)
                                     }
-                                    if (removedEpisodeId.isNotEmpty()) {
-                                        vm.dequeue(removedEpisodeId)
-                                    }
+                                    val removedFrom = source
+                                    vm.removeFromQueue(removedQueuePos)
                                     scope.launch {
                                         snackbarHostState.currentSnackbarData?.dismiss()
                                         val result = snackbarHostState.showSnackbar(
-                                            message = "Removed from Up Next",
-                                            actionLabel = "Undo",
+                                            message = removedMessage,
+                                            actionLabel = undo,
                                             duration = androidx.compose.material3.SnackbarDuration.Short
                                         )
-                                        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed &&
+                                            source == removedFrom
+                                        ) {
                                             vm.insertInQueue(removedQueuePos, mediaItem)
                                         }
                                     }

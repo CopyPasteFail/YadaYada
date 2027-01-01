@@ -19,7 +19,7 @@ object HushCastLabels {
 
     fun modeLabel(mode: MuteActionMode): String = when (mode) {
         MuteActionMode.HARD_SILENCE -> "Silence"
-        MuteActionMode.VOLUME_DUCK -> "Duck"
+        MuteActionMode.VOLUME_DUCK -> "Lower"
         MuteActionMode.SAMPLE_DROP_MICRO_SKIP -> "Skip"
         MuteActionMode.BEEP, MuteActionMode.CUSTOM_SOUND -> "Sound"
     }

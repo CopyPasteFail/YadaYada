@@ -19,9 +19,6 @@ class ListEditBottomSheetViewModel : ViewModel() {
 
     val name = mutableStateOf("")
     val description = mutableStateOf("")
-    val iconId = mutableStateOf("Headphones")
-    val accentColor = mutableStateOf("#D0BCFF")
-    val showOnScanner = mutableStateOf(false)
     val removePlayed = mutableStateOf(false)
 
     fun edit(db: AppDatabase, listId: Int, isSystemList: Boolean = false) {
@@ -31,9 +28,6 @@ class ListEditBottomSheetViewModel : ViewModel() {
                     id = listId,
                     name = name.value,
                     description = description.value,
-                    iconId = iconId.value,
-                    accentColor = accentColor.value,
-                    showOnScanner = showOnScanner.value,
                     removePlayed = if (isSystemList) false else removePlayed.value
                 )
 

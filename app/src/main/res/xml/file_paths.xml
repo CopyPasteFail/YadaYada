@@ -6,7 +6,4 @@
     <cache-path
         name="export"
         path="export/" />
-    <cache-path
-        name="station_mosaics"
-        path="station_mosaics/" />
 </paths>

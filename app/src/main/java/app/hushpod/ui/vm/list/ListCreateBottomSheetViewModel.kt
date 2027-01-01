@@ -22,7 +22,6 @@ class ListCreateBottomSheetViewModel : ViewModel() {
     val description = mutableStateOf("")
     val iconId = mutableStateOf("Headphones")
     val accentColor = mutableStateOf("#D0BCFF")
-    val showOnScanner = mutableStateOf(false)
     val removePlayed = mutableStateOf(false)
 
     fun create(db: AppDatabase) {
@@ -34,7 +33,6 @@ class ListCreateBottomSheetViewModel : ViewModel() {
                         description = description.value,
                         iconId = iconId.value,
                         accentColor = accentColor.value,
-                        showOnScanner = showOnScanner.value,
                         removePlayed = removePlayed.value
                     )
                 )
