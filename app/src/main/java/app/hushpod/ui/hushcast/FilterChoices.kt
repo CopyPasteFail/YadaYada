@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import app.hushpod.R
 import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
+import app.hushpod.automute.dsp.MuteActionMode
 
 @StringRes
 internal fun adPolicyLabel(mode: AdPolicyMode): Int =
@@ -68,6 +69,27 @@ internal fun <T> FilterChoices(
     onSelect: (T) -> Unit,
     label: (T) -> Int,
 ) {
+    ChoiceButtons(options, selected, onSelect) { stringResource(label(it)) }
+}
+
+@Composable
+internal fun MuteStyleChoices(
+    selected: MuteActionMode,
+    enabled: Boolean = true,
+    onSelect: (MuteActionMode) -> Unit,
+) {
+    val option = HushCastLabels.userModes.first { HushCastLabels.sameUserChoice(it, selected) }
+    ChoiceButtons(HushCastLabels.userModes, option, onSelect, enabled) { HushCastLabels.modeLabel(it) }
+}
+
+@Composable
+private fun <T> ChoiceButtons(
+    options: List<T>,
+    selected: T?,
+    onSelect: (T) -> Unit,
+    enabled: Boolean = true,
+    label: @Composable (T) -> String,
+) {
     FlowRow(
         modifier = Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -75,11 +97,12 @@ internal fun <T> FilterChoices(
         options.forEach { option ->
             ToggleButton(
                 checked = option == selected,
+                enabled = enabled,
                 onCheckedChange = { onSelect(option) },
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(8.dp),
                 modifier = Modifier.semantics { role = Role.RadioButton },
             ) {
-                Text(stringResource(label(option)))
+                Text(label(option))
             }
         }
     }

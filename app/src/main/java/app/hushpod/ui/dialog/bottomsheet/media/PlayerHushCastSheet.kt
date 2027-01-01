@@ -64,6 +64,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hushpod.R
 import app.hushpod.ui.hushcast.AdConfidenceChoices
+import app.hushpod.ui.hushcast.MuteStyleChoices
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.ReadinessBadge
@@ -386,7 +387,6 @@ fun PlayerHushCastSheet(
                     color = MaterialTheme.colorScheme.primary
                 )
                 AdConfidenceChoices(autoSkipScope) { choice ->
-                    HushCastEngineBridge.autoSkipScope = choice
                     scope.launch { settingsRepository.hushCast.setAdAutoSkipScope(choice) }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -416,27 +416,12 @@ fun PlayerHushCastSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(6.dp))
-                    app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
-                        options = hushLabels.userModes,
-                        selected = hushLabels.userModes.firstOrNull { hushLabels.sameUserChoice(it, muteActionMode) }
-                            ?: hushLabels.userModes.first(),
-                        onSelect = { mode ->
-                            // "Sound" is the selected custom sound when there is one, else the tone (item 20).
-                            val target = hushLabels.resolveUserChoice(mode, muteCustomUri)
-                            HushCastEngineBridge.defaultActionMode = target
-                            scope.launch(Dispatchers.IO) {
-                                settingsRepository.hushCast.setMuteActionMode(target)
-                            }
-                        }
-                    ) { mode ->
-                        Text(
-                            hushLabels.modeLabel(mode),
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
+                    MuteStyleChoices(muteActionMode) { mode ->
+                        val target = hushLabels.resolveUserChoice(mode, muteCustomUri)
+                        HushCastEngineBridge.defaultActionMode = target
+                        scope.launch { settingsRepository.hushCast.setMuteActionMode(target) }
                     }
-
-                    if (app.hushpod.ui.hushcast.HushCastLabels.isSound(muteActionMode)) {
+                    if (hushLabels.isSound(muteActionMode)) {
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = "Mute sound",
@@ -541,7 +526,6 @@ fun PlayerHushCastSheet(
                                 onClick = {
                                     scope.launch {
                                         settingsRepository.hushCast.setPodcastAutoSkipClasses(origin, null)
-                                        HushCastEngineBridge.autoSkipClasses = autoSkipClasses
                                     }
                                 }
                             ) {
@@ -562,7 +546,6 @@ fun PlayerHushCastSheet(
                                 selected = selected,
                                 onClick = {
                                     val updated = if (selected) effectiveSkipClasses - cls else effectiveSkipClasses + cls
-                                    HushCastEngineBridge.autoSkipClasses = updated
                                     scope.launch {
                                         settingsRepository.hushCast.setPodcastAutoSkipClasses(origin, updated)
                                     }

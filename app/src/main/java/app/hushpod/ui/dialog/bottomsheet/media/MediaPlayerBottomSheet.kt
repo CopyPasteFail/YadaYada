@@ -53,7 +53,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.outlined.Shield
@@ -82,7 +81,6 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Replay30
 import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Subtitles
@@ -751,29 +749,33 @@ fun MediaPlayerBottomSheet(
                             // They used to follow selectedTab, which changes only once the pager has
                             // settled, so the indicator only started across after the page stopped.
                             val pagerIdx = pagerState.currentPage.coerceIn(0, visibleTabs.lastIndex)
-                            SecondaryTabRow(
-                                selectedTabIndex = pagerIdx,
-                                modifier = Modifier.weight(1f),
-                                containerColor = Color.Transparent,
-                                divider = {},
-                                indicator = {
-                                    TabRowDefaults.SecondaryIndicator(
-                                        modifier = pagerFollowingIndicator(pagerState, matchContentSize = false)
-                                    )
-                                }
-                            ) {
-                                visibleTabs.forEachIndexed { index, tab ->
-                                    Tab(
-                                        selected = pagerIdx == index,
-                                        onClick = { selectedTab = tab },
-                                        text = {
+                            BoxWithConstraints(Modifier.weight(1f)) {
+                                SecondaryScrollableTabRow(
+                                    selectedTabIndex = pagerIdx,
+                                    edgePadding = 0.dp,
+                                    minTabWidth = maxWidth / visibleTabs.size,
+                                    containerColor = Color.Transparent,
+                                    divider = {},
+                                    indicator = {
+                                        TabRowDefaults.SecondaryIndicator(
+                                            modifier = pagerFollowingIndicator(pagerState, matchContentSize = false)
+                                        )
+                                    }
+                                ) {
+                                    visibleTabs.forEachIndexed { index, tab ->
+                                        Tab(
+                                            selected = pagerIdx == index,
+                                            onClick = { selectedTab = tab },
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
                                             Text(
                                                 text = tab.label,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                style = MaterialTheme.typography.titleSmall,
+                                                modifier = Modifier.padding(horizontal = 5.dp),
+                                                maxLines = 1
                                             )
                                         }
-                                    )
+                                    }
                                 }
                             }
                         } else {
@@ -1692,20 +1694,11 @@ fun MediaPlayerBottomSheet(
                                                 .fillMaxSize()
                                                 .padding(horizontal = 20.dp)
                                                 .graphicsLayer { alpha = chromeAlpha },
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.SpaceBetween
+                                            horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
-                                            androidx.compose.foundation.layout.BoxWithConstraints(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxWidth()
-                                            ) {
-                                            // R7: the artwork takes the room the text below leaves, instead of a fixed 300 dp.
-                                            val reservedForText = if (compactLayout) 110.dp else 200.dp
-                                            val fittedArt = minOf(maxWidth, maxHeight - reservedForText)
-                                                .coerceIn(if (compactLayout) 96.dp else 160.dp, 420.dp)
+                                            // Reserve room for Skip and Undo before measuring the title and cover.
                                             Column(
-                                                modifier = Modifier.fillMaxSize(),
+                                                modifier = Modifier.weight(1f).fillMaxWidth(),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Center
                                             ) {
@@ -1716,106 +1709,21 @@ fun MediaPlayerBottomSheet(
                                                 ) {
                                                     CastingBypassNoticeBanner(modifier = Modifier.padding(bottom = 8.dp))
                                                 }
-
-                                                // Artwork with chapter image cross-fade & link button (C3) + swipe-up for Up Next (M4)
-                                                Box(
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    val artSize = fittedArt
-                                                    val artUri = currentChapter?.imageUrl?.takeIf { it.isNotBlank() }
-                                                        ?: vm.mediaMetadata?.artworkUri?.toString()
-                                                    val isWaitingForFiltering = HushCastEngineBridge.waitingForFilteringEpisodeId
-                                                        .collectAsStateWithLifecycle().value != null
-                                                    val isActivelyBuffering =
-                                                        (vm.playbackState == androidx.media3.common.Player.STATE_BUFFERING && vm.playWhenReady) ||
-                                                            isWaitingForFiltering
-                                                    var showBufferingOverlay by remember { mutableStateOf(false) }
-                                                    LaunchedEffect(isActivelyBuffering) {
-                                                        if (isActivelyBuffering) {
-                                                            kotlinx.coroutines.delay(300L)
-                                                            showBufferingOverlay = true
-                                                        } else {
-                                                            showBufferingOverlay = false
-                                                        }
-                                                    }
-
-                                                    Box(
-                                                        modifier = Modifier.size(artSize),
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        AnimatedContent(
-                                                            transitionSpec = app.hushpod.ui.theme.AppMotion.contentSwap(),
-                                                            targetState = artUri,
-                                                            label = "playerArtwork"
-                                                        ) { uri ->
-                                                            ShimmerAsyncImage(
-                                                                modifier = Modifier
-                                                                    .size(artSize)
-                                                                    .clip(RoundedCornerShape(if (compactLayout) 16.dp else 28.dp)),
-                                                                model = uri,
-                                                                contentDescription = null,
-                                                                contentScale = ContentScale.Crop
-                                                            )
-                                                        }
-                                                        if (showBufferingOverlay) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .matchParentSize()
-                                                                    .clip(RoundedCornerShape(if (compactLayout) 16.dp else 28.dp))
-                                                                    .background(Color.Black.copy(alpha = 0.35f)),
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                ContainedLoadingIndicator(Modifier.size(artSize / 3))
-                                                            }
-                                                        }
-                                                    }
-
-                                                    val chapterUrl = currentChapter?.linkUrl
-                                                    if (!chapterUrl.isNullOrBlank()) {
-                                                        FilledTonalIconButton(
-                                                            onClick = { runCatching { uriHandler.openUri(chapterUrl) } },
-                                                            modifier = Modifier
-                                                                .align(Alignment.BottomEnd)
-                                                                .padding(8.dp)
-                                                                .size(48.dp)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                                                contentDescription = "Open chapter link"
-                                                            )
-                                                        }
+                                                BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                                                    val artSize = minOf(maxWidth, maxHeight, 420.dp)
+                                                    if (artSize >= 48.dp) {
+                                                        PlayerArtworkBlock(
+                                                            artUri = artUri,
+                                                            artSize = artSize,
+                                                            cornerRadius = if (compactLayout) 16.dp else 28.dp,
+                                                            isActivelyBuffering = isActivelyBuffering,
+                                                            chapterLinkUrl = currentChapter?.linkUrl,
+                                                            onOpenLink = { url -> runCatching { uriHandler.openUri(url) } }
+                                                        )
                                                     }
                                                 }
-
-                                                vm.playerError?.let { errMsg ->
-                                                    Spacer(Modifier.height(8.dp))
-                                                    Surface(
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        color = MaterialTheme.colorScheme.errorContainer,
-                                                        modifier = Modifier.fillMaxWidth()
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.SpaceBetween
-                                                        ) {
-                                                            Text(
-                                                                text = errMsg,
-                                                                style = MaterialTheme.typography.bodySmall,
-                                                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                                                maxLines = 2,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                                modifier = Modifier.weight(1f)
-                                                            )
-                                                            TextButton(onClick = { vm.retry() }) {
-                                                                Text(stringResource(R.string.playback_action_retry), color = MaterialTheme.colorScheme.onErrorContainer)
-                                                            }
-                                                        }
-                                                    }
-                                                }
-
+                                                PlayerErrorBanner(errorMessage = vm.playerError, onRetry = { vm.retry() })
                                                 Spacer(Modifier.height(if (compactLayout) 10.dp else 20.dp))
-
                                                 // Episode title
                                                 Text(
                                                     text = vm.mediaMetadata?.title?.toString() ?: "",
@@ -1849,95 +1757,45 @@ fun MediaPlayerBottomSheet(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
-                                                // Item 14: hidden once the file is on the phone (the stream
-                                                // item is swapped for the file a moment later).
-                                                if (vm.mediaSourceType is SourceTypeState.Streaming && !downloadBannerDismissedForEp && !isDownloaded) {
-                                                    Spacer(Modifier.height(4.dp))
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = "Streaming",
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                        )
-                                                        // Item 14: a 32 dp pill inside a 48 dp touch target, announced as a button.
-                                                        // The 48 dp box gives the pill's extended touch area room.
-                                                        Box(
-                                                            modifier = Modifier.heightIn(min = 48.dp),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(50),
-                                                            color = MaterialTheme.colorScheme.secondaryContainer,
-                                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                            modifier = Modifier
-                                                                .heightIn(min = 32.dp)
-                                                                .clip(RoundedCornerShape(50))
-                                                                .clickable(
-                                                                    role = androidx.compose.ui.semantics.Role.Button,
-                                                                    onClickLabel = "Download episode"
-                                                                ) {
-                                                                    triggerDownloadNow()
-                                                                    downloadBannerDismissedForEp = true
-                                                                }
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier
-                                                                    .heightIn(min = 32.dp)
-                                                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = Icons.Rounded.Download,
-                                                                    contentDescription = null,
-                                                                    modifier = Modifier.size(16.dp)
-                                                                )
-                                                                Text(
-                                                                    text = "Download",
-                                                                    style = MaterialTheme.typography.labelLarge
-                                                                )
-                                                            }
-                                                        }
-                                                        }
-                                                    }
-                                                }
-
-                                                // C2 / Segment row: chapters + inline sponsor skip / undo
-                                                SegmentNavigationLine(
-                                                    chapters = resolvedChapters,
-                                                    currentChapter = currentChapter,
-                                                    currentIndex = currentChapterIndex,
-                                                    skippedStarts = skippedChapterStarts,
-                                                    adWindows = sponsorRowAdWindows,
-                                                    activeUndo = activeUndoEvent,
-                                                    positionMsState = livePosState,
-                                                    speed = vm.speed,
-                                                    adjustForSpeed = adjustRemainingForSpeed,
-                                                    onSeekToMs = { vm.seek(it) },
-                                                    onSkipAd = { ad ->
-                                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                                        vm.seek(ad.endMs)
-                                                    },
-                                                    onUndoSkip = { undo ->
-                                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                                        HushCastEngineBridge.adSkipObserver.bypassAd(undo.adWindow.startMs)
-                                                        HushCastEngineBridge.revertSavingsForAdStart(context, undo.adWindow.startMs)
-                                                        vm.seek(undo.adWindow.startMs)
-                                                        HushCastEngineBridge.clearPendingUndo()
-                                                    },
-                                                    onOpenChaptersTab = {
-                                                        if (MediaPlayerTab.CHAPTERS in visibleTabs) {
-                                                            chaptersScrollTargetIndex = currentChapterIndex.takeIf { it >= 0 }
-                                                            selectedTab = MediaPlayerTab.CHAPTERS
-                                                        }
+                                                PlayerStreamingDownloadRow(
+                                                    visible = vm.mediaSourceType is SourceTypeState.Streaming && !downloadBannerDismissedForEp && !isDownloaded,
+                                                    onDownload = {
+                                                        triggerDownloadNow()
+                                                        downloadBannerDismissedForEp = true
                                                     }
                                                 )
                                             }
 
-                                            }
+                                            // C2 / Segment row: chapters + inline sponsor skip / undo
+                                            SegmentNavigationLine(
+                                                chapters = resolvedChapters,
+                                                currentChapter = currentChapter,
+                                                currentIndex = currentChapterIndex,
+                                                skippedStarts = skippedChapterStarts,
+                                                adWindows = sponsorRowAdWindows,
+                                                activeUndo = activeUndoEvent,
+                                                positionMsState = livePosState,
+                                                speed = vm.speed,
+                                                adjustForSpeed = adjustRemainingForSpeed,
+                                                onSeekToMs = { vm.seek(it) },
+                                                onSkipAd = { ad ->
+                                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                    vm.seek(ad.endMs)
+                                                },
+                                                onUndoSkip = { undo ->
+                                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                    HushCastEngineBridge.adSkipObserver.bypassAd(undo.adWindow.startMs)
+                                                    HushCastEngineBridge.revertSavingsForAdStart(context, undo.adWindow.startMs)
+                                                    vm.seek(undo.adWindow.startMs)
+                                                    HushCastEngineBridge.clearPendingUndo()
+                                                },
+                                                onOpenChaptersTab = {
+                                                    if (MediaPlayerTab.CHAPTERS in visibleTabs) {
+                                                        chaptersScrollTargetIndex = currentChapterIndex.takeIf { it >= 0 }
+                                                        selectedTab = MediaPlayerTab.CHAPTERS
+                                                    }
+                                                }
+                                            )
                                         }
 
                                         // T2: TranscriptOverlay fills only the top area above the pinned seek bar & transport
@@ -2674,19 +2532,13 @@ private fun SegmentNavigationRowContent(
                     }
                     androidx.compose.material3.OutlinedButton(
                         onClick = { onUndoSkip(undo) },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         border = androidx.compose.foundation.BorderStroke(
                             width = 1.5.dp,
                             color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f + 0.65f * undoFrac)
                         ),
-                        modifier = Modifier.height(38.dp)
+                        modifier = Modifier.heightIn(min = 38.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Undo,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
                         Text("Undo", style = MaterialTheme.typography.labelLarge)
                     }
                 } else if (chapters.isNotEmpty()) {
@@ -2742,7 +2594,8 @@ private fun SegmentNavigationRowContent(
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.tertiary,
-                                maxLines = 1,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -2761,11 +2614,12 @@ private fun SegmentNavigationRowContent(
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "Sponsor · ${formatAdDisplayLabel(ad)}",
+                                text = formatAdDisplayLabel(ad),
                                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.tertiary,
-                                maxLines = 1,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -2839,14 +2693,8 @@ private fun SegmentNavigationRowContent(
                     FilledTonalButton(
                         onClick = { onSkipAd(ad) },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(38.dp)
+                        modifier = Modifier.heightIn(min = 38.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SkipNext,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
                         Text("Skip", style = MaterialTheme.typography.labelLarge)
                     }
                 } else if (chapters.isNotEmpty()) {

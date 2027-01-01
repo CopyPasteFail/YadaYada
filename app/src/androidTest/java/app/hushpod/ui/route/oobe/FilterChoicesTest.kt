@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -27,6 +28,7 @@ import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.ui.hushcast.AdConfidenceChoices
+import app.hushpod.ui.hushcast.MuteStyleChoices
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -141,6 +143,31 @@ class FilterChoicesTest {
     @Test
     fun largeTextAndFifthOptionFitOnNarrowScreens() = checkLabels(1.6f, MuteActionMode.CUSTOM_SOUND)
 
+    @Test
+    fun muteStylesFitInsideSettingsAndKeepTheirSelectionAtLargeTextSizes() {
+        var fontScale by mutableStateOf(1f)
+        var enabled by mutableStateOf(false)
+        var mode by mutableStateOf(MuteActionMode.CUSTOM_SOUND)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                Box(Modifier.requiredWidth(256.dp)) {
+                    MuteStyleChoices(mode, enabled) { mode = it }
+                }
+            }
+        }
+        compose.onNodeWithText("Sound").assertIsNotEnabled().assertIsOn()
+        for (scale in listOf(1f, 1.6f, 2f)) {
+            compose.runOnIdle { fontScale = scale }
+            for (label in listOf("Silence", "Lower", "Sound", "Skip")) {
+                compose.onNodeWithText(label).assertIsDisplayed()
+                assertLabelFits(label)
+            }
+        }
+        compose.runOnIdle { enabled = true }
+        compose.onNodeWithText("Lower").performClick().assertIsOn()
+        compose.runOnIdle { assertEquals(MuteActionMode.VOLUME_DUCK, mode) }
+    }
+
     private fun checkLabels(
         fontScale: Float,
         mode: MuteActionMode,
@@ -159,18 +186,19 @@ class FilterChoicesTest {
                     R.string.oobe_filter_profanity,
                     R.string.oobe_level_standard,
                 )
-        for (resource in labels) {
-            val text = context.getString(resource)
-            val layouts = mutableListOf<TextLayoutResult>()
-            compose
-                .onNodeWithText(text, useUnmergedTree = true)
-                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-            val layout = layouts.single()
-            assertFalse("Clipped label: $text", layout.didOverflowHeight)
-            assertEquals(text, text.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
-            for (line in 0 until layout.lineCount) {
-                assertTrue("Clipped label: $text", layout.getLineRight(line) <= layout.size.width + 0.5f)
-            }
+        for (resource in labels) assertLabelFits(context.getString(resource))
+    }
+
+    private fun assertLabelFits(text: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose
+            .onNodeWithText(text, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertFalse("Clipped label: $text", layout.didOverflowHeight)
+        assertEquals(text, text.length, layout.getLineEnd(layout.lineCount - 1, visibleEnd = true))
+        for (line in 0 until layout.lineCount) {
+            assertTrue("Clipped label: $text", layout.getLineRight(line) <= layout.size.width + 0.5f)
         }
     }
 }

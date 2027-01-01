@@ -261,10 +261,6 @@ object HushCastEngineBridge {
             ?: MuteActionMode.HARD_SILENCE
         defaultAdPolicy = settingsRepository.hushCast.adPolicyMode.firstOrNull()
             ?: AdPolicyMode.AUTO_SKIP
-        autoSkipScope = settingsRepository.hushCast.adAutoSkipScope.firstOrNull()
-            ?: app.hushpod.automute.dsp.AdAutoSkipScope.HIGH_CONFIDENCE_ONLY
-        autoSkipClasses = settingsRepository.hushCast.adAutoSkipClasses.firstOrNull()
-            ?: setOf("sponsor_ad")
         volumeBoostEnabled = settingsRepository.behavior.volumeBoost.firstOrNull() ?: false
         sponsorSkipSoundEnabled = settingsRepository.hushCast.sponsorSkipSoundEnabled.firstOrNull() ?: false
         sponsorSkipSoundUri = settingsRepository.hushCast.sponsorSkipSoundUri.firstOrNull()

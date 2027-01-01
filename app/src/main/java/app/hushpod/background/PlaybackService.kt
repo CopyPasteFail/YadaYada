@@ -427,20 +427,6 @@ class PlaybackService : MediaLibraryService() {
         }
 
         scope.launch {
-            settingsRepository.hushCast.adAutoSkipClasses.distinctUntilChanged().collect { classes ->
-                val origin = getOrigin()
-                val podcastOverride = if (origin != null) {
-                    withContext(Dispatchers.IO) {
-                        settingsRepository.hushCast.podcastAutoSkipClasses(origin).firstOrNull()
-                    }
-                } else null
-                HushCastEngineBridge.autoSkipClasses = podcastOverride ?: classes
-                checkActiveSkipsNow()
-                schedulePositionCallbacks()
-            }
-        }
-
-        scope.launch {
             settingsRepository.behavior.speedPresets.distinctUntilChanged().collect { speedPresets = it }
         }
         scope.launch {
@@ -683,10 +669,6 @@ class PlaybackService : MediaLibraryService() {
         loadHushCastJob = scope.launch(Dispatchers.IO) {
             val resolvedPolicy = resolveCurrentAudioPolicy(episodeId, origin)
 
-            val globalSkipClasses = settingsRepository.hushCast.adAutoSkipClasses.firstOrNull() ?: setOf("sponsor_ad")
-            val podcastSkipClasses = settingsRepository.hushCast.podcastAutoSkipClasses(origin).firstOrNull()
-            HushCastEngineBridge.autoSkipClasses = podcastSkipClasses ?: globalSkipClasses
-
             val epBundle = db.podcastEpisodes().getSyncNullable(episodeId)
             val localFile = epBundle?.episode?.craftDownloadFile(this@PlaybackService, createDir = false)
                 ?.takeIf { playingDownload && it.isFile && it.length() > 0 }
@@ -696,13 +678,28 @@ class PlaybackService : MediaLibraryService() {
                 runCatching { app.hushpod.automute.hash.StreamingSha256.hashFile(localFile) }.getOrNull() == sha
             ) {
                 val ads = autoMuteDb.dao().getAdSegments(sha).map { it.toDomain() }
-                withContext(Dispatchers.Main) {
-                    if (currentPlayerEpisodeId != episodeId) return@withContext
-                    verifiedAudio.value = VerifiedAudio(episodeId, sha)
-                    val current = HushCastEngineBridge.resolvedAudioPolicyFlow.value?.takeIf { it.episodeId == episodeId }
-                    HushCastEngineBridge.adSkipObserver.setEpisodeAds(ads, current?.adPolicy ?: resolvedPolicy.adPolicy)
-                    checkActiveSkipsNow()
-                    schedulePositionCallbacks()
+                // Rebuild pending player messages when either the cutoff or this show's categories change.
+                launch(Dispatchers.Main) {
+                    val settings = settingsRepository.hushCast
+                    combine(
+                        settings.adAutoSkipScope,
+                        settings.adAutoSkipClasses,
+                        settings.podcastAutoSkipClasses(origin)
+                    ) { cutoff, global, podcast -> cutoff to (podcast ?: global) }
+                        .distinctUntilChanged()
+                        .collect { (cutoff, classes) ->
+                            if (currentPlayerEpisodeId != episodeId) return@collect
+                            HushCastEngineBridge.autoSkipScope = cutoff
+                            HushCastEngineBridge.autoSkipClasses = classes
+                            // Reinstalling the windows on a preference change would forget Undo.
+                            if (verifiedAudio.value == null) {
+                                verifiedAudio.value = VerifiedAudio(episodeId, sha)
+                                val current = HushCastEngineBridge.resolvedAudioPolicyFlow.value?.takeIf { it.episodeId == episodeId }
+                                HushCastEngineBridge.adSkipObserver.setEpisodeAds(ads, current?.adPolicy ?: resolvedPolicy.adPolicy)
+                            }
+                            checkActiveSkipsNow()
+                            schedulePositionCallbacks()
+                        }
                 }
             }
 

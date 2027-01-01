@@ -138,6 +138,7 @@ import app.hushpod.ui.helper.LocalSettingsRepository
 import app.hushpod.ui.hushcast.AdConfidenceChoices
 import app.hushpod.ui.hushcast.AdPolicyChoices
 import app.hushpod.ui.hushcast.HushCastLabels
+import app.hushpod.ui.hushcast.MuteStyleChoices
 import app.hushpod.ui.route.settings.SettingsPaneKey
 import app.hushpod.ui.hushcast.adPolicyLabel
 import kotlinx.coroutines.Dispatchers
@@ -627,19 +628,11 @@ fun SettingsHushCastPane(
                         row { pos ->
                             SettingsGroupSurface(position = pos) {
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
-                                        options = HushCastLabels.userModes,
-                                        selected = HushCastLabels.userModes.firstOrNull { HushCastLabels.sameUserChoice(it, selectedActionMode) }
-                                            ?: HushCastLabels.userModes.first(),
-                                        onSelect = { chooseMode(it) },
-                                        enabled = wordMutingEnabled
-                                    ) { mode ->
-                                        Text(
-                                            HushCastLabels.modeLabel(mode),
-                                            maxLines = 1,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                        )
-                                    }
+                                    MuteStyleChoices(
+                                        selected = selectedActionMode,
+                                        enabled = wordMutingEnabled,
+                                        onSelect = { chooseMode(it) }
+                                    )
                                     Text(
                                         text = HushCastLabels.modeDescription(selectedActionMode),
                                         style = MaterialTheme.typography.bodySmall,
@@ -729,7 +722,6 @@ fun SettingsHushCastPane(
                                 SettingsGroupSurface(position = pos) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         AdConfidenceChoices(selectedAutoSkipScope) { choice ->
-                                            HushCastEngineBridge.autoSkipScope = choice
                                             scope.launch { settingsRepository.hushCast.setAdAutoSkipScope(choice) }
                                         }
                                         Text(
@@ -756,7 +748,6 @@ fun SettingsHushCastPane(
                                         enabled = skippingOn,
                                         onCheckedChange = {
                                             val updated = if (checked) selectedClasses - cls else selectedClasses + cls
-                                            HushCastEngineBridge.autoSkipClasses = updated
                                             scope.launch { settingsRepository.hushCast.setAdAutoSkipClasses(updated) }
                                         },
                                         label = label,
