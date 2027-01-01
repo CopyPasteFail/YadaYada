@@ -141,6 +141,21 @@ object AudioDecoder {
         }
     }
 
+    private fun MediaCodec.configureAudio(format: MediaFormat, extractor: MediaExtractor, track: Int) {
+        // For raw PCM the encoding describes the input bytes. Overriding it halves 16-bit WAV durations.
+        if (format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_RAW) {
+            configure(format, null, null, 0)
+            return
+        }
+        try {
+            format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
+            configure(format, null, null, 0)
+        } catch (_: Exception) {
+            reset()
+            configure(extractor.getTrackFormat(track), null, null, 0)
+        }
+    }
+
     fun probeDurationSec(path: String): Double {
         val ex = MediaExtractor()
         try {
@@ -193,13 +208,7 @@ object AudioDecoder {
 
             var encoding = AudioFormat.ENCODING_PCM_16BIT
             codec = MediaCodec.createDecoderByType(mime)
-            try {
-                format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
-                codec.configure(format, null, null, 0)
-            } catch (_: Exception) {
-                codec.reset()
-                codec.configure(ex.getTrackFormat(track), null, null, 0)
-            }
+            codec.configureAudio(format, ex, track)
             codec.start()
 
             val startUs = (startSec.coerceAtLeast(0.0) * 1_000_000.0).toLong() + encoderDelayUs
@@ -338,13 +347,7 @@ object AudioDecoder {
 
             var encoding = AudioFormat.ENCODING_PCM_16BIT
             codec = MediaCodec.createDecoderByType(mime)
-            try {
-                format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
-                codec.configure(format, null, null, 0)
-            } catch (_: Exception) {
-                codec.reset()
-                codec.configure(ex.getTrackFormat(track), null, null, 0)
-            }
+            codec.configureAudio(format, ex, track)
             codec.start()
 
             val needWhisper = pcm16k != null || onPcmChunk != null
