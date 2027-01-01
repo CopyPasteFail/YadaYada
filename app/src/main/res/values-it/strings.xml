@@ -4,7 +4,7 @@
 
     <string name="badge_powered_by_apple_podcasts">Basato su Apple Podcasts</string>
     <string name="badge_powered_by_apple_podcasts_text">%1$s utilizza diverse API di Apple che alimentano le funzionalità di Scoperta e Ricerca.\n\nPuoi disattivare l’utilizzo delle API Apple nelle impostazioni.</string>
-    
+
     <string name="common_action_abort">Interrompi</string>
     <string name="common_action_add">Aggiungi</string>
     <string name="common_action_add_to_favorites">Aggiungi ai preferiti</string>
@@ -337,14 +337,7 @@
     <string name="car_error_offline">Impossibile riprodurre in streaming ora. Scarica gli episodi sul telefono per ascoltarli offline.</string>
     <string name="car_error_file_missing">Il download di questo episodio non c\'è più. Scaricalo di nuovo sul telefono quando è sicuro.</string>
     <string name="car_error_generic">Impossibile riprodurre questo episodio ora. Controlla Yada Yada sul telefono quando è sicuro.</string>
-    <string name="car_tab_stations">Stazioni</string>
-    <string name="car_station_on_air">In onda · %1$s</string>
-    <plurals name="car_station_episodes">
-        <item quantity="one">%1$d episodio</item>
-        <item quantity="many">%1$d episodi</item>
-        <item quantity="other">%1$d episodi</item>
-    </plurals>
-    <string name="car_station_episodes_unlimited">∞ episodi</string>
+
     <string name="car_duration_hours_minutes">%1$dh %2$dm</string>
     <string name="car_duration_hours">%1$dh</string>
     <string name="car_duration_minutes">%1$dm</string>

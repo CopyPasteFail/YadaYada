@@ -91,11 +91,11 @@ object HushCastEngineBridge {
     /** "Wait until checked" can't start because the episode's download is waiting for Wi-Fi. */
     val waitingForWifiFlow = kotlinx.coroutines.flow.MutableStateFlow(false)
 
-    private val _episodeAudioOverrideFlow = MutableStateFlow<app.hushpod.scanner.EpisodeAudioOverride?>(null)
-    val episodeAudioOverrideFlow: StateFlow<app.hushpod.scanner.EpisodeAudioOverride?> = _episodeAudioOverrideFlow.asStateFlow()
+    private val _episodeAudioOverrideFlow = MutableStateFlow<app.hushpod.playback.EpisodeAudioOverride?>(null)
+    val episodeAudioOverrideFlow: StateFlow<app.hushpod.playback.EpisodeAudioOverride?> = _episodeAudioOverrideFlow.asStateFlow()
 
-    private val _resolvedAudioPolicyFlow = MutableStateFlow<app.hushpod.scanner.ResolvedAudioPolicy?>(null)
-    val resolvedAudioPolicyFlow: StateFlow<app.hushpod.scanner.ResolvedAudioPolicy?> = _resolvedAudioPolicyFlow.asStateFlow()
+    private val _resolvedAudioPolicyFlow = MutableStateFlow<app.hushpod.playback.ResolvedAudioPolicy?>(null)
+    val resolvedAudioPolicyFlow: StateFlow<app.hushpod.playback.ResolvedAudioPolicy?> = _resolvedAudioPolicyFlow.asStateFlow()
 
     /**
      * Checked-audio ceiling (ms) enforced while strict `hold_until_clean` is active on an episode
@@ -104,16 +104,16 @@ object HushCastEngineBridge {
     @Volatile
     var checkedAudioCeilingMs: Long = -1L
 
-    fun setEpisodeAudioOverride(override: app.hushpod.scanner.EpisodeAudioOverride?) {
+    fun setEpisodeAudioOverride(override: app.hushpod.playback.EpisodeAudioOverride?) {
         _episodeAudioOverrideFlow.value = override?.takeIf { it.hasAnyOverride }
     }
 
     fun updateEpisodeAudioOverride(
         episodeId: String,
-        transform: (app.hushpod.scanner.EpisodeAudioOverride) -> app.hushpod.scanner.EpisodeAudioOverride
+        transform: (app.hushpod.playback.EpisodeAudioOverride) -> app.hushpod.playback.EpisodeAudioOverride
     ) {
         val base = _episodeAudioOverrideFlow.value?.takeIf { it.episodeId == episodeId }
-            ?: app.hushpod.scanner.EpisodeAudioOverride(episodeId = episodeId)
+            ?: app.hushpod.playback.EpisodeAudioOverride(episodeId = episodeId)
         val next = transform(base)
         _episodeAudioOverrideFlow.value = next.takeIf { it.hasAnyOverride }
     }
@@ -132,7 +132,7 @@ object HushCastEngineBridge {
         }
     }
 
-    fun publishResolvedAudioPolicy(policy: app.hushpod.scanner.ResolvedAudioPolicy?) {
+    fun publishResolvedAudioPolicy(policy: app.hushpod.playback.ResolvedAudioPolicy?) {
         _resolvedAudioPolicyFlow.value = policy
     }
 

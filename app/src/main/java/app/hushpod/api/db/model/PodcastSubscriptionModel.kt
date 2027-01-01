@@ -47,6 +47,6 @@ data class PodcastSubscriptionModel(
  *
  * 2 (1.0.45): the 1.0.43 metadata (seasons, people, funding, categories, trailer, explicit,
  * soundbites, the new feed URL) and the 1.0.45 parser fixes.
- * 3 (1.2.0): channel-level `<podcast:guid>` for Scanner station portability & show matching.
+ * 3 (1.2.0): channel-level `<podcast:guid>` for show matching.
  */
 const val FEED_EXTRAS_VERSION = 3

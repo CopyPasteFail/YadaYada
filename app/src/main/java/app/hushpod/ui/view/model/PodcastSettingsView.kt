@@ -371,6 +371,7 @@ fun PodcastSettingsView(
                     val podcastWordMuting by remember(podcast.origin) {
                         settingsRepository.hushCast.podcastWordMuting(podcast.origin)
                     }.collectAsState(initial = null)
+                    val context = androidx.compose.ui.platform.LocalContext.current
                     val globalWordMuting by settingsRepository.hushCast.wordMutingEnabled.collectAsState(initial = true)
 
                     SettingsControlRow(
@@ -388,6 +389,7 @@ fun PodcastSettingsView(
                             isSelected = { podcastWordMuting == it },
                             onSelect = { value ->
                                 scope.launch {
+                                    app.hushpod.automute.engine.HushCastPrefs.setPodcastFilters(context, podcast.origin, null)
                                     settingsRepository.hushCast.setPodcastWordMuting(podcast.origin, value)
                                 }
                             }
@@ -463,29 +465,11 @@ fun PodcastSettingsView(
                 }
             }
 
-            settingsGroup(header = "Scanner stations", key = "scanner") {
-                row { pos ->
-                    val currentOverride = podcast.showTypeOverrideEnum()
-                    SettingsControlRow(
-                        position = pos,
-                        icon = Icons.Rounded.Radio,
-                        label = "Show type",
-                        description = "Controls how Scanner picks episodes from this podcast"
-                    ) {
-                        ChoiceChips(
-                            options = app.hushpod.api.db.model.PodcastShowTypeOverride.entries.map { it to it.label },
-                            isSelected = { currentOverride == it },
-                            onSelect = { chosen ->
-                                vm.setShowTypeOverride(db, podcast, chosen.dbValue)
-                            }
-                        )
-                    }
-                }
-
+            settingsGroup(header = "Privacy", key = "privacy") {
                 row { pos ->
                     val autoDetectedPrivate = remember(podcast.origin, podcast.feedUrl) {
-                        app.hushpod.scanner.StationPortabilityManager.isPrivateFeedUrl(podcast.fetchFeedUrl()) ||
-                            app.hushpod.scanner.StationPortabilityManager.isPrivateFeedUrl(podcast.origin)
+                        app.hushpod.backup.FeedPrivacy.isPrivateFeedUrl(podcast.fetchFeedUrl()) ||
+                            app.hushpod.backup.FeedPrivacy.isPrivateFeedUrl(podcast.origin)
                     }
                     SettingsSwitchListItem(
                         checked = podcast.isPrivateFeed || autoDetectedPrivate,
@@ -498,9 +482,9 @@ fun PodcastSettingsView(
                         },
                         label = "Private / member feed",
                         description = if (autoDetectedPrivate) {
-                            "Private token detected in feed URL — automatically excluded when sharing stations"
+                            "This feed URL contains credentials and is excluded from backup and export"
                         } else {
-                            "Exclude this feed URL whenever you share a Scanner station link or file"
+                            "Keep this feed out of backups, OPML exports and desktop processing"
                         },
                         index = pos.index,
                         count = pos.count

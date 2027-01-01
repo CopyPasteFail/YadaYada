@@ -196,17 +196,6 @@ fun OobeRoute(
     var selectedShowIds by rememberSaveable(stateSaver = StringSetSaver) {
         mutableStateOf(setOf())
     }
-    var scannerEnabledChoice by rememberSaveable { mutableStateOf(true) }
-    var scannerEnabledLoaded by rememberSaveable { mutableStateOf(false) }
-    var selectedStarterStationIds by rememberSaveable(stateSaver = StringSetSaver) {
-        mutableStateOf(setOf("morning_commute"))
-    }
-    LaunchedEffect(Unit) {
-        if (!scannerEnabledLoaded) {
-            scannerEnabledChoice = settingsRepository.scanner.scannerEnabled.first()
-            scannerEnabledLoaded = true
-        }
-    }
     var analyzeOnlyWhileCharging by rememberSaveable {
         mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context))
     }
@@ -288,35 +277,6 @@ fun OobeRoute(
                 }
                 if (failed > 0) {
                     Toast.makeText(context, R.string.oobe_shows_add_failed, Toast.LENGTH_LONG).show()
-                }
-            }
-            settingsRepository.scanner.setScannerEnabled(scannerEnabledChoice)
-            if (scannerEnabledChoice && selectedStarterStationIds.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val subOrigins = db.podcastSubscriptions().allSortedByLastUpdate().mapTo(HashSet()) { it.podcast.origin }
-                        val pods = db.podcasts().allSync().filter { it.origin in subOrigins }
-                        val epMap = HashMap<String, List<app.hushpod.api.db.model.PodcastEpisodeBundle>>(pods.size)
-                        for (p in pods) {
-                            epMap[p.origin] = db.podcastEpisodes().get(p.origin, limit = 30, offset = 0)
-                        }
-                        fun canonicalName(raw: String): String =
-                            raw.trim().lowercase(java.util.Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
-                        val existingStations = db.stations().getActiveStationsSync()
-                        val existingNames = existingStations.mapTo(HashSet()) { canonicalName(it.station.name) }
-                        val existingIds = existingStations.mapTo(HashSet()) { it.station.id }
-                        var nextOrder = db.stations().nextSortOrder()
-                        for (tmpl in app.hushpod.scanner.StationSelectionEngine.STARTER_TEMPLATES) {
-                            if (tmpl.id !in selectedStarterStationIds) continue
-                            val cname = canonicalName(tmpl.name)
-                            if (cname in existingNames || tmpl.id in existingIds) continue
-                            val (station, stationShows) = tmpl.build(pods, epMap, nextOrder++)
-                            if (canonicalName(station.name) in existingNames) continue
-                            db.stations().saveStationWithShows(station, stationShows)
-                            existingNames += canonicalName(station.name)
-                            existingIds += station.id
-                        }
-                    }
                 }
             }
             settingsRepository.hushCast.setOobeCompleted(true)
@@ -679,23 +639,6 @@ fun OobeRoute(
                         onAnalyzeOnlyWhileChargingChange = { enabled ->
                             analyzeOnlyWhileCharging = enabled
                             HushCastPrefs.setAnalyzeOnlyWhileCharging(context, enabled)
-                        }
-                    )
-
-
-                    OobeStep.SCANNER -> OobeScannerStep(
-                        scannerEnabled = scannerEnabledChoice,
-                        onScannerEnabledChange = { enabled ->
-                            scannerEnabledChoice = enabled
-                        },
-                        selectedTemplateIds = selectedStarterStationIds,
-                        pickedShowTitles = OobeStarterShows.selectedShows(selectedShowIds).map { it.title },
-                        onToggleTemplate = { id ->
-                            selectedStarterStationIds = if (id in selectedStarterStationIds) {
-                                selectedStarterStationIds - id
-                            } else {
-                                selectedStarterStationIds + id
-                            }
                         }
                     )
                 }

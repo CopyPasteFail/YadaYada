@@ -50,13 +50,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.hushpod.R
-import app.hushpod.scanner.ScannerPalette
 import app.hushpod.ui.component.layout.ErrorLayout
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
-import app.hushpod.ui.scanner.CustomStationColorDialog
-import app.hushpod.ui.scanner.ScannerIconPickerSheet
-import app.hushpod.ui.scanner.ScannerIcons
 import app.hushpod.ui.theme.Typography
 import app.hushpod.ui.vm.list.ListCreateBottomSheetState
 import app.hushpod.ui.vm.list.ListCreateBottomSheetViewModel
@@ -67,12 +63,8 @@ fun ListCreateBottomSheet(
     onDismiss: () -> Unit
 ) {
     val db = LocalDatabase.current
-    val settingsRepository = LocalSettingsRepository.current
-    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
     val vm = remember { ListCreateBottomSheetViewModel() }
 
-    var showIconPicker by remember { mutableStateOf(false) }
-    var showCustomColorDialog by remember { mutableStateOf(false) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -82,7 +74,6 @@ fun ListCreateBottomSheet(
         onDismiss()
     }
 
-    val palette = remember(vm.accentColor.value) { ScannerPalette.derive(vm.accentColor.value) }
 
     ModalBottomSheet(
         onDismissRequest = {
@@ -146,17 +137,9 @@ fun ListCreateBottomSheet(
                             }
                         )
 
-                        PlaylistAppearanceAndScannerControls(
-                            scannerEnabled = scannerEnabled,
+                        PlaylistOptions(
                             isSystemList = false,
-                            iconId = vm.iconId.value,
-                            accentColor = vm.accentColor.value,
-                            showOnScanner = vm.showOnScanner.value,
                             removePlayed = vm.removePlayed.value,
-                            onPickIcon = { showIconPicker = true },
-                            onSelectColor = { vm.accentColor.value = it },
-                            onPickCustomColor = { showCustomColorDialog = true },
-                            onShowOnScannerChange = { vm.showOnScanner.value = it },
                             onRemovePlayedChange = { vm.removePlayed.value = it }
                         )
 
@@ -181,155 +164,14 @@ fun ListCreateBottomSheet(
         }
     }
 
-    if (showIconPicker) {
-        ScannerIconPickerSheet(
-            selectedIconId = vm.iconId.value,
-            accentColor = palette.accent,
-            containerColor = palette.container,
-            onSelect = {
-                vm.iconId.value = it
-                showIconPicker = false
-            },
-            onDismiss = { showIconPicker = false }
-        )
-    }
-
-    if (showCustomColorDialog) {
-        CustomStationColorDialog(
-            initialHex = vm.accentColor.value,
-            onApply = {
-                vm.accentColor.value = it
-                showCustomColorDialog = false
-            },
-            onDismiss = { showCustomColorDialog = false }
-        )
-    }
 }
 
 @Composable
-internal fun PlaylistAppearanceAndScannerControls(
-    scannerEnabled: Boolean,
+internal fun PlaylistOptions(
     isSystemList: Boolean,
-    iconId: String,
-    accentColor: String,
-    showOnScanner: Boolean,
     removePlayed: Boolean,
-    onPickIcon: () -> Unit,
-    onSelectColor: (String) -> Unit,
-    onPickCustomColor: () -> Unit,
-    onShowOnScannerChange: (Boolean) -> Unit,
     onRemovePlayedChange: (Boolean) -> Unit
 ) {
-    val palette = remember(accentColor) { ScannerPalette.derive(accentColor) }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (scannerEnabled) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (!isSystemList) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.container,
-                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.5f)),
-                        onClick = onPickIcon
-                    ) {
-                        Box(
-                            modifier = Modifier.size(48.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = ScannerIcons.resolve(iconId),
-                                contentDescription = "Pick playlist icon",
-                                tint = palette.accent,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-
-                FlowRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    ScannerPalette.PRESETS.forEach { preset ->
-                        val selected = preset.accentHex.equals(accentColor, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .clickable { onSelectColor(preset.accentHex) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .clip(CircleShape)
-                                    .background(preset.accent)
-                                    .border(
-                                        width = if (selected) 2.5.dp else 1.dp,
-                                        color = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                                        shape = CircleShape
-                                    )
-                            )
-                        }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .clickable { onPickCustomColor() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = stringResource(R.string.station_editor_custom_color),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onShowOnScannerChange(!showOnScanner) }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Show on Scanner", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = "Include this playlist as a channel on the Scanner dial & Android Auto",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Switch(
-                    checked = showOnScanner,
-                    onCheckedChange = onShowOnScannerChange
-                )
-            }
-        }
-
         if (!isSystemList) {
             Row(
                 modifier = Modifier
@@ -355,5 +197,4 @@ internal fun PlaylistAppearanceAndScannerControls(
                 )
             }
         }
-    }
 }

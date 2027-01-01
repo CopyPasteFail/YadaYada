@@ -28,7 +28,7 @@ class ContinuePlayingViewModel(
             db.podcastEpisodePlayStates()
                 .savePlayed(item.episode.id, true)
 
-            app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, item.episode.id)
+            app.hushpod.playback.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, item.episode.id)
 
             db.syncActions()
                 .addPlayState(
@@ -65,7 +65,7 @@ class ContinuePlayingViewModel(
                 item.episode.id, state, played
             )
             if (played) {
-                app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, item.episode.id)
+                app.hushpod.playback.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, item.episode.id)
             }
 
             db.syncActions()

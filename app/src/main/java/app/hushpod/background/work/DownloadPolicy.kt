@@ -2,7 +2,7 @@ package app.hushpod.background.work
 
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.engine.DownloadAnalysisMethod
-import app.hushpod.scanner.StationPortabilityManager
+import app.hushpod.backup.FeedPrivacy
 
 internal fun downloadAnalysisMethod(
     requested: DownloadAnalysisMethod,
@@ -20,5 +20,5 @@ internal fun downloadAnalysisMethod(
 
 internal fun canSendMediaLinks(vararg links: String): Boolean =
     links.filter(String::isNotBlank).all {
-        it.startsWith("https://", ignoreCase = true) && !StationPortabilityManager.isPrivateFeedUrl(it)
+        it.startsWith("https://", ignoreCase = true) && !FeedPrivacy.isPrivateFeedUrl(it)
     }

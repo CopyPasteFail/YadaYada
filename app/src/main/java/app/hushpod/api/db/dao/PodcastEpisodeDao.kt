@@ -207,7 +207,7 @@ interface PodcastEpisodeDao {
     suspend fun getDownloadedUnplayedByOrigins(origins: List<String>, downloadedState: Int): List<PodcastEpisodeBundle>
 
     /**
-     * Bounded, lightweight variant of [getUnplayedByOrigins] for station tuning & dial building:
+     * Bounded, lightweight variant of [getUnplayedByOrigins] for building playlists:
      * truncates large HTML `description` blobs (which otherwise cause 30-90MB LOS GC storms)
      * and caps each show to the newest [perOriginEdgeLimit] + oldest [perOriginEdgeLimit] unplayed
      * episodes (supporting both episodic/news newest-first and serial oldest-first selection).
@@ -270,7 +270,7 @@ interface PodcastEpisodeDao {
     ): List<PodcastEpisodeBundle>
 
     /**
-     * One show's latest episodes in every play state, without text: what the Scanner needs to judge the show's
+     * One show's latest episodes in every play state, without text: used to determine the show's
      * schedule. A plain index walk on (origin, pubDate), so it stays cheap on every lineup build, unlike the
      * window-function query below, which reads every episode of the shows it is given.
      */

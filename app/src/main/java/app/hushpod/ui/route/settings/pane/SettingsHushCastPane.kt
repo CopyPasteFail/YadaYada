@@ -612,7 +612,6 @@ fun SettingsHushCastPane(
                             SettingsSwitchListItem(
                                 checked = wordMutingEnabled,
                                 onCheckedChange = {
-                                    HushCastEngineBridge.wordMutingEnabled = it
                                     scope.launch { settingsRepository.hushCast.setWordMutingEnabled(it) }
                                 },
                                 icon = { Icon(Icons.AutoMirrored.Rounded.VolumeOff, contentDescription = null) },
@@ -717,7 +716,6 @@ fun SettingsHushCastPane(
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     AdPolicyChoices(selectedAdPolicy) { policy ->
                                         HushCastEngineBridge.defaultAdPolicy = policy
-                                        HushCastEngineBridge.adSkipObserver.policyMode = policy
                                         scope.launch { settingsRepository.hushCast.setAdPolicyMode(policy) }
                                     }
                                 }

@@ -23,8 +23,6 @@ import app.hushpod.ui.route.settings.pane.SettingsPlaybackKey
 import app.hushpod.ui.route.settings.pane.SettingsPlaybackPane
 import app.hushpod.ui.route.settings.pane.SettingsPrivacyKey
 import app.hushpod.ui.route.settings.pane.SettingsPrivacyPane
-import app.hushpod.ui.route.settings.pane.SettingsScannerKey
-import app.hushpod.ui.route.settings.pane.SettingsScannerPane
 import app.hushpod.ui.route.settings.pane.SettingsSynchronizationKey
 import app.hushpod.ui.route.settings.pane.SettingsSynchronizationPane
 import kotlinx.serialization.Serializable
@@ -94,14 +92,6 @@ fun SettingsPane(
                     }
                 },
                 onNavigate = { key -> onOpenPane(key) }
-            )
-        }
-
-        is SettingsScannerKey -> {
-            SettingsScannerPane(
-                navigationIcon = {
-                    NavigationIcon()
-                }
             )
         }
 

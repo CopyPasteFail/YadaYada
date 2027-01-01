@@ -1,5 +1,12 @@
 package app.hushpod.ui.vm
 
+import app.hushpod.automute.storage.PodcastAdPolicyEntity
+import app.hushpod.automute.storage.AutoMuteDatabase
+import app.hushpod.automute.engine.HushCastPrefs
+import app.hushpod.playback.PlaybackProfile
+import app.hushpod.playback.ProfileScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import android.app.Application
 import android.content.Context
 import android.os.Bundle
@@ -166,77 +173,86 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
             return mediaItem.localConfiguration?.uri != null
         }
 
+    // A settings change may be observed before the write returns. Finish clearing the previous
+    // episode override before accepting another profile selection.
+    private val profileChanges = Mutex()
+
+    fun applyProfile(episodeId: String, origin: String, duration: ProfileScope, profile: PlaybackProfile?) {
+        if (episodeId != metadataEpisodeId) return
+        viewModelScope.launch {
+            profileChanges.withLock {
+                if (episodeId != metadataEpisodeId) return@withLock
+                val context = getApplication<Application>()
+                val settings = SettingsRepository(context).hushCast
+                when (duration) {
+                    ProfileScope.EPISODE -> Unit
+                    ProfileScope.UNTIL_CHANGED -> settings.setPlaybackProfile(profile)
+                    ProfileScope.PODCAST -> {
+                        if (origin.isBlank()) return@withLock
+                        val dao = AutoMuteDatabase.getInstance(context).dao()
+                        if (profile == null) dao.deletePodcastAdPolicy(origin)
+                        else dao.upsertPodcastAdPolicy(PodcastAdPolicyEntity(origin, profile.adPolicy.name))
+                        HushCastPrefs.setPodcastFilters(context, origin, profile?.takeIf { it.muteWords }?.filters)
+                        settings.setPodcastWordMuting(origin, profile?.muteWords)
+                        settings.setPlaybackProfile(null)
+                    }
+                }
+                if (episodeId == metadataEpisodeId) {
+                    HushCastEngineBridge.updateEpisodeAudioOverride(episodeId) {
+                        it.copy(profile = profile.takeIf { duration == ProfileScope.EPISODE })
+                    }
+                }
+            }
+        }
+    }
+
     fun tuneSource(sourceRaw: String, autoPlay: Boolean = true) {
         mediaController?.sendCustomCommand(
             SessionCommand(
-                app.hushpod.scanner.PlaybackOrchestrator.COMMAND_TUNE_SOURCE,
+                app.hushpod.playback.PlaybackOrchestrator.COMMAND_TUNE_SOURCE,
                 Bundle().apply {
-                    putString(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_SOURCE_RAW, sourceRaw)
-                    putBoolean(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_AUTO_PLAY, autoPlay)
+                    putString(app.hushpod.playback.PlaybackOrchestrator.EXTRA_SOURCE_RAW, sourceRaw)
+                    putBoolean(app.hushpod.playback.PlaybackOrchestrator.EXTRA_AUTO_PLAY, autoPlay)
                 }
             ),
             Bundle.EMPTY
         )
     }
 
-    fun tuneAdjacentChannel(direction: Int, autoPlay: Boolean = playWhenReady) {
-        mediaController?.sendCustomCommand(
-            SessionCommand(
-                app.hushpod.scanner.PlaybackOrchestrator.COMMAND_TUNE_ADJACENT,
-                Bundle().apply {
-                    putInt(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_DIRECTION, direction)
-                    putBoolean(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_AUTO_PLAY, autoPlay)
-                }
-            ),
-            Bundle.EMPTY
-        )
-    }
-
-    fun dismissCurrentStationEpisode() {
-        mediaController?.sendCustomCommand(
-            SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_STATION_DISMISS_CURRENT, Bundle.EMPTY),
-            Bundle.EMPTY
-        )
-    }
-
-    /**
-     * Skip episode: one behaviour for the Scanner, Now Playing and the lineup sheet. Station: skipped until
-     * tomorrow; playlist: on to the next item. Returns what "Skipped… · Undo" needs, or null if nothing was skipped.
-     */
-    suspend fun skipEpisode(): app.hushpod.scanner.SkipResult? {
+    suspend fun skipEpisode(): app.hushpod.playback.SkipResult? {
         val controller = mediaController ?: return null
         val result = runCatching {
             controller.sendCustomCommand(
-                SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_SKIP_EPISODE, Bundle.EMPTY),
+                SessionCommand(app.hushpod.playback.PlaybackOrchestrator.COMMAND_SKIP_EPISODE, Bundle.EMPTY),
                 Bundle.EMPTY
             ).await()
         }.getOrNull() ?: return null
         if (result.resultCode != androidx.media3.session.SessionResult.RESULT_SUCCESS) return null
-        return app.hushpod.scanner.SkipResult.fromBundle(result.extras)
+        return app.hushpod.playback.SkipResult.fromBundle(result.extras)
     }
 
     /**
      * Mark played & play next: the playing episode is marked played and the next one starts (Up Next or
-     * playlist: the next item; station: its next lineup episode). Undo with [undoSkip]. Null if nothing was playing.
+     * playlist: the next item). Undo with [undoSkip]. Null if nothing was playing.
      */
-    suspend fun markPlayedAndNext(): app.hushpod.scanner.SkipResult? {
+    suspend fun markPlayedAndNext(): app.hushpod.playback.SkipResult? {
         val controller = mediaController ?: return null
         val result = runCatching {
             controller.sendCustomCommand(
-                SessionCommand(app.hushpod.scanner.PlaybackOrchestrator.COMMAND_MARK_PLAYED_AND_NEXT, Bundle.EMPTY),
+                SessionCommand(app.hushpod.playback.PlaybackOrchestrator.COMMAND_MARK_PLAYED_AND_NEXT, Bundle.EMPTY),
                 Bundle.EMPTY
             ).await()
         }.getOrNull() ?: return null
         if (result.resultCode != androidx.media3.session.SessionResult.RESULT_SUCCESS) return null
-        return app.hushpod.scanner.SkipResult.fromBundle(result.extras)
+        return app.hushpod.playback.SkipResult.fromBundle(result.extras)
     }
 
     /** Puts a skipped episode back on air at its position, with play/pause as it was before the skip. */
     fun undoSkip(tokenId: String) {
         mediaController?.sendCustomCommand(
             SessionCommand(
-                app.hushpod.scanner.PlaybackOrchestrator.COMMAND_UNDO_SKIP,
-                Bundle().apply { putString(app.hushpod.scanner.PlaybackOrchestrator.EXTRA_TOKEN_ID, tokenId) }
+                app.hushpod.playback.PlaybackOrchestrator.COMMAND_UNDO_SKIP,
+                Bundle().apply { putString(app.hushpod.playback.PlaybackOrchestrator.EXTRA_TOKEN_ID, tokenId) }
             ),
             Bundle.EMPTY
         )
@@ -259,7 +275,7 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
             val outgoingState = controller.playbackState
             switchPlayJob?.cancel()
             switchPlayJob = viewModelScope.launch {
-                app.hushpod.scanner.PlaybackOrchestrator.saveOutgoingPlayerState(
+                app.hushpod.playback.PlaybackOrchestrator.saveOutgoingPlayerState(
                     context = context,
                     db = db,
                     outgoingSource = parsedActive,
@@ -280,7 +296,7 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val upNextItems = withContext(Dispatchers.IO) {
                     // The Up Next episode that was playing when you left Up Next lives only in last_playing;
                     // keep it right after the new lead instead of dropping it from Up Next for good.
-                    val inProgressId = app.hushpod.scanner.PlaybackOrchestrator.savedUpNextInProgressId(context, db)
+                    val inProgressId = app.hushpod.playback.PlaybackOrchestrator.savedUpNextInProgressId(context, db)
                     val savedIds = (listOfNotNull(inProgressId) + db.playbackQueue().getQueueSync().map { it.episodeId })
                         .distinct()
                         .filter { it != bundle.episode.id }
@@ -427,7 +443,6 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val existing = db.playbackQueue().getQueueSync().map { it.episodeId }
                 if (bundle.episode.id !in existing) {
                     db.playbackQueue().replaceQueue(existing + bundle.episode.id)
-                    SettingsRepository(context.applicationContext).scanner.recordUpNextAdded()
                 }
             }
             autoDownloadIfEnabled(context, bundle)
@@ -454,7 +469,6 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
             viewModelScope.launch(Dispatchers.IO) {
                 val existing = db.playbackQueue().getQueueSync().map { it.episodeId }.filter { it != bundle.episode.id }
                 db.playbackQueue().replaceQueue(listOf(bundle.episode.id) + existing)
-                SettingsRepository(context.applicationContext).scanner.recordUpNextAdded()
             }
             autoDownloadIfEnabled(context, bundle)
             return
@@ -473,37 +487,6 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         autoDownloadIfEnabled(context, bundle)
     }
 
-    fun playNextInStation(
-        context: Context,
-        stationId: String,
-        bundle: PodcastEpisodeBundle
-    ) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                db.stations().playNextDetour(stationId, bundle.episode.id)
-            }
-            val parsed = app.hushpod.background.PlaybackStatePrefs.loadParsedActiveSource(context)
-            if (parsed is app.hushpod.background.ActivePlaybackSource.Station && parsed.stationId == stationId) {
-                val ctrl = mediaController
-                if (ctrl != null && ctrl.mediaItemCount > 0) {
-                    val curIdx = ctrl.currentMediaItemIndex.coerceAtLeast(0)
-                    for (i in ctrl.mediaItemCount - 1 downTo (curIdx + 1)) {
-                        if (ctrl.getMediaItemAt(i).getEpisodeId() == bundle.episode.id) {
-                            ctrl.removeMediaItem(i)
-                        }
-                    }
-                    if (ctrl.currentMediaItem?.getEpisodeId() != bundle.episode.id) {
-                        val item = bundle.episode.createMediaItem(context, bundle.playState, activeSource = parsed.raw)
-                        ctrl.addMediaItem((curIdx + 1).coerceAtMost(ctrl.mediaItemCount), item)
-                        syncQueue(persist = false)
-                    }
-                } else {
-                    tuneSource(parsed.raw, autoPlay = false)
-                }
-            }
-            autoDownloadIfEnabled(context, bundle)
-        }
-    }
 
     fun playNextMediaItem(mediaItem: MediaItem) {
         val controller = mediaController ?: return
@@ -527,8 +510,13 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
         val appCtx = context.applicationContext
         viewModelScope.launch(Dispatchers.IO) {
             val repo = SettingsRepository(appCtx)
-            val protectionActive = repo.hushCast.wordMutingEnabled.first() ||
-                repo.hushCast.adPolicyMode.first() != app.hushpod.automute.dsp.AdPolicyMode.OFF
+            val settings = repo.hushCast
+            val origin = bundle.episode.origin
+            val sticky = settings.playbackProfile.first()
+            val mute = sticky?.muteWords ?: settings.podcastWordMuting(origin).first() ?: settings.wordMutingEnabled.first()
+            val ads = sticky?.adPolicy?.name ?: AutoMuteDatabase.getInstance(appCtx).dao().getPodcastAdPolicy(origin)?.policyMode
+                ?: settings.adPolicyMode.first().name
+            val protectionActive = mute || ads != app.hushpod.automute.dsp.AdPolicyMode.OFF.name
             app.hushpod.manager.PlaybackAutoPrepare.prepare(appCtx, db, bundle, protectionActive)
         }
     }
@@ -656,7 +644,6 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
                 val currentIdx = controller.currentMediaItemIndex
                 if (index == currentIdx) {
                     if (index + 1 >= controller.mediaItemCount) {
-                        // Nothing after it: never seek back into an already-finished episode. A station or
                         // playlist rebuilds (the played episode is no longer in its lineup); Up Next just stops.
                         val wasPlaying = controller.playWhenReady
                         controller.stop()
@@ -667,7 +654,7 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
                             if (active != app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT) {
                                 viewModelScope.launch {
                                     withContext(Dispatchers.IO) {
-                                        app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, episodeId)
+                                        app.hushpod.playback.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, episodeId)
                                     }
                                     tuneSource(active, autoPlay = wasPlaying)
                                 }
@@ -685,7 +672,7 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
             syncQueue(persist = true)
         }
         viewModelScope.launch(Dispatchers.IO) {
-            app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, episodeId)
+            app.hushpod.playback.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, episodeId)
         }
     }
 
@@ -1032,10 +1019,9 @@ class MediaPlayerViewModel(application: Application) : AndroidViewModel(applicat
             isRestoringQueue = true
             viewModelScope.launch {
                 try {
-                    val resolved = app.hushpod.scanner.PlaybackOrchestrator.buildPlaylistForSource(
+                    val resolved = app.hushpod.playback.PlaybackOrchestrator.buildPlaylistForSource(
                         context = appCtx,
                         db = db,
-                        settingsRepository = SettingsRepository(appCtx),
                         targetSource = activeSource
                     )
                     if (controller == mediaController && controller.mediaItemCount == 0 && resolved != null && resolved.mediaItems.isNotEmpty()) {

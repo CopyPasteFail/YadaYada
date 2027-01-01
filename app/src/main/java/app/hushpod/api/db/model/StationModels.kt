@@ -10,96 +10,6 @@ import androidx.room.PrimaryKey
 import androidx.room.Relation
 import java.util.UUID
 
-enum class StationScope(val dbValue: String) {
-    SELECTED_SHOWS("SELECTED_SHOWS"),
-    ALL_SHOWS("ALL_SHOWS");
-
-    companion object {
-        fun fromDb(raw: String?): StationScope =
-            entries.firstOrNull { it.dbValue.equals(raw?.trim(), ignoreCase = true) } ?: SELECTED_SHOWS
-    }
-}
-
-enum class StationMode(val dbValue: String, val label: String, val description: String) {
-    MY_ORDER("MY_ORDER", "My order", "Follows your show order from top to bottom"),
-    NEWEST_FIRST("NEWEST_FIRST", "Newest first", "Plays the latest unplayed drop across shows"),
-    SHORTEST_FIRST("SHORTEST_FIRST", "Shortest first", "Starts with the quickest listens first"),
-    CATCH_UP("CATCH_UP", "Catch up", "Today's news first, then your backlog from oldest to newest");
-
-    companion object {
-        fun fromDb(raw: String?): StationMode =
-            entries.firstOrNull { it.dbValue.equals(raw?.trim(), ignoreCase = true) } ?: MY_ORDER
-    }
-}
-
-enum class StationDurationFilter(val dbValue: String, val label: String) {
-    ANY("ANY", "Any length"),
-    UNDER_20M("UNDER_20M", "Under 20m"),
-    TWENTY_TO_45M("20_TO_45M", "20–45m"),
-    OVER_45M("OVER_45M", "Over 45m");
-
-    fun matches(durationSec: Int): Boolean = when (this) {
-        ANY -> true
-        UNDER_20M -> durationSec in 1 until (20 * 60)
-        TWENTY_TO_45M -> durationSec in (20 * 60)..(45 * 60)
-        OVER_45M -> durationSec > (45 * 60)
-    }
-
-    companion object {
-        fun fromDb(raw: String?): StationDurationFilter =
-            entries.firstOrNull {
-                it.dbValue.equals(raw?.trim(), ignoreCase = true) ||
-                    it.name.equals(raw?.trim(), ignoreCase = true)
-            } ?: ANY
-    }
-}
-
-enum class StationRecencyFilter(val dbValue: String, val label: String) {
-    ANYTIME("ANYTIME", "Anytime"),
-    TODAY("TODAY", "Today"),
-    LAST_24H("LAST_24H", "Last 24h"),
-    PAST_WEEK("PAST_WEEK", "Past week"),
-    PAST_MONTH("PAST_MONTH", "Past month");
-
-    companion object {
-        fun fromDb(raw: String?): StationRecencyFilter =
-            entries.firstOrNull { it.dbValue.equals(raw?.trim(), ignoreCase = true) } ?: ANYTIME
-    }
-}
-
-enum class StationFallback(val dbValue: String, val label: String) {
-    KEEP_PLAYING("KEEP_PLAYING", "Keep playing"),
-    ROLLOVER_STATION("ROLLOVER_STATION", "Another station"),
-    RETURN_TO_UP_NEXT("RETURN_TO_UP_NEXT", "My Up Next"),
-    STOP("STOP", "Stop playing");
-
-    companion object {
-        fun fromDb(raw: String?): StationFallback =
-            entries.firstOrNull { it.dbValue.equals(raw?.trim(), ignoreCase = true) } ?: KEEP_PLAYING
-    }
-}
-
-enum class ShowOrderingOverride(val dbValue: String, val label: String) {
-    AUTO("AUTO", "Automatic"),
-    NEWEST_FIRST("NEWEST_FIRST", "Newest first"),
-    OLDEST_FIRST("OLDEST_FIRST", "Oldest first");
-
-    companion object {
-        fun fromDb(raw: String?): ShowOrderingOverride =
-            entries.firstOrNull { it.dbValue.equals(raw?.trim(), ignoreCase = true) } ?: AUTO
-    }
-}
-
-enum class SerializedPacing(val dbValue: String, val label: String) {
-    ONE_PER_CYCLE("ONE_PER_CYCLE", "1 ep / day"),
-    CONTINUOUS("CONTINUOUS", "All in order");
-
-    companion object {
-        fun fromDb(raw: String?): SerializedPacing =
-            entries.firstOrNull { it.dbValue.equals(raw?.trim(), ignoreCase = true) } ?: ONE_PER_CYCLE
-    }
-}
-
 enum class PodcastShowTypeOverride(val dbValue: String, val label: String) {
     AUTO("AUTO", "Automatic"),
     NEWS("NEWS", "Latest episode only"),
@@ -112,6 +22,7 @@ enum class PodcastShowTypeOverride(val dbValue: String, val label: String) {
     }
 }
 
+// Schema compatibility for existing v24 libraries. No DAO reads or writes these legacy records.
 @Entity(
     tableName = "station",
     indices = [
@@ -132,13 +43,13 @@ data class StationModel(
     @ColumnInfo(name = "sort_order")
     val sortOrder: Int = 0,
     @ColumnInfo(name = "scope")
-    val scope: String = StationScope.SELECTED_SHOWS.dbValue,
+    val scope: String = "SELECTED_SHOWS",
     @ColumnInfo(name = "mode")
-    val mode: String = StationMode.MY_ORDER.dbValue,
+    val mode: String = "MY_ORDER",
     @ColumnInfo(name = "duration_filter")
-    val durationFilter: String = StationDurationFilter.ANY.dbValue,
+    val durationFilter: String = "ANY",
     @ColumnInfo(name = "recency_filter")
-    val recencyFilter: String = StationRecencyFilter.ANYTIME.dbValue,
+    val recencyFilter: String = "ANYTIME",
     @ColumnInfo(name = "day_start_hour", defaultValue = "0")
     val dayStartHour: Int = 0,
     @ColumnInfo(name = "downloaded_only", defaultValue = "0")
@@ -146,7 +57,7 @@ data class StationModel(
     @ColumnInfo(name = "keep_offline_count")
     val keepOfflineCount: Int? = 5,
     @ColumnInfo(name = "fallback")
-    val fallback: String = StationFallback.KEEP_PLAYING.dbValue,
+    val fallback: String = "KEEP_PLAYING",
     @ColumnInfo(name = "rollover_station_id")
     val rolloverStationId: String? = null,
     @ColumnInfo(name = "filter_level")
@@ -171,13 +82,7 @@ data class StationModel(
     val updatedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "deleted_at")
     val deletedAt: Long? = null
-) {
-    val scopeEnum: StationScope get() = StationScope.fromDb(scope)
-    val modeEnum: StationMode get() = StationMode.fromDb(mode)
-    val durationFilterEnum: StationDurationFilter get() = StationDurationFilter.fromDb(durationFilter)
-    val recencyFilterEnum: StationRecencyFilter get() = StationRecencyFilter.fromDb(recencyFilter)
-    val fallbackEnum: StationFallback get() = StationFallback.fromDb(fallback)
-}
+)
 
 @Entity(
     tableName = "station_show",
@@ -203,13 +108,10 @@ data class StationShowModel(
     @ColumnInfo(name = "priority_rank")
     val priorityRank: Int,
     @ColumnInfo(name = "ordering_override", defaultValue = "AUTO")
-    val orderingOverride: String = ShowOrderingOverride.AUTO.dbValue,
+    val orderingOverride: String = "AUTO",
     @ColumnInfo(name = "serialized_pacing", defaultValue = "ONE_PER_CYCLE")
-    val serializedPacing: String = SerializedPacing.ONE_PER_CYCLE.dbValue
-) {
-    val orderingOverrideEnum: ShowOrderingOverride get() = ShowOrderingOverride.fromDb(orderingOverride)
-    val serializedPacingEnum: SerializedPacing get() = SerializedPacing.fromDb(serializedPacing)
-}
+    val serializedPacing: String = "ONE_PER_CYCLE"
+)
 
 @Entity(
     tableName = "station_dismissal",
@@ -266,29 +168,3 @@ data class StationDetourModel(
     @ColumnInfo(name = "added_at")
     val addedAt: Long = System.currentTimeMillis()
 )
-
-data class StationWithDetails(
-    @Embedded
-    val station: StationModel,
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "station_id"
-    )
-    val shows: List<StationShowModel> = emptyList(),
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "station_id"
-    )
-    val dismissals: List<StationDismissalModel> = emptyList(),
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "station_id"
-    )
-    val detours: List<StationDetourModel> = emptyList()
-) {
-    val orderedShows: List<StationShowModel>
-        get() = shows.sortedBy { it.priorityRank }
-
-    val orderedDetours: List<StationDetourModel>
-        get() = detours.sortedWith(compareBy<StationDetourModel> { it.positionOrder }.thenBy { it.addedAt })
-}

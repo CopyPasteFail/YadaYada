@@ -205,22 +205,43 @@ object HushCastPrefs {
         prefs(context).getString(PREFIX_PODCAST_LEVEL + origin, null)
             ?.let { runCatching { ProfanityLevel.valueOf(it) }.getOrNull() }
 
-    fun setPodcastProfanityLevel(context: Context, origin: String, level: ProfanityLevel?) {
-        prefs(context).edit().apply {
-            if (level == null) remove(PREFIX_PODCAST_LEVEL + origin) else putString(PREFIX_PODCAST_LEVEL + origin, level.name)
-        }.apply()
+    fun setPodcastFilters(context: Context, origin: String, filters: FilterSettings?) {
+        val editor = prefs(context).edit()
+        if (filters == null) {
+            editor.remove(PREFIX_PODCAST_LEVEL + origin)
+                .remove("podcast_explicit::$origin")
+                .remove("podcast_religious::$origin")
+        } else {
+            editor.putString(PREFIX_PODCAST_LEVEL + origin, filters.profanity.name)
+                .putBoolean("podcast_explicit::$origin", filters.explicit)
+                .putBoolean("podcast_religious::$origin", filters.religious)
+        }
+        editor.apply()
     }
 
-    private fun podcastProfanityLevels(context: Context): Map<String, ProfanityLevel> =
-        prefs(context).all.mapNotNull { (key, value) ->
-            if (!key.startsWith(PREFIX_PODCAST_LEVEL) || value !is String) return@mapNotNull null
-            val level = runCatching { ProfanityLevel.valueOf(value) }.getOrNull() ?: return@mapNotNull null
-            key.removePrefix(PREFIX_PODCAST_LEVEL) to level
-        }.toMap()
+    // Older versions saved only a level. Preserve the inherited switches for those shows.
+    private fun podcastFilters(context: Context, origin: String): FilterSettings? {
+        val level = getPodcastProfanityLevel(context, origin) ?: return null
+        val defaults = getFilterSettings(context)
+        val p = prefs(context)
+        return FilterSettings(
+            level,
+            p.getBoolean("podcast_explicit::$origin", defaults.explicit),
+            p.getBoolean("podcast_religious::$origin", defaults.religious)
+        )
+    }
 
-    /** What the built-in filters mute for one episode: the global settings, with its podcast's own level. */
-    fun effectiveFilterSettings(context: Context, episodeId: String): FilterSettings =
-        BuiltInFilters.effective(getFilterSettings(context), podcastProfanityLevels(context), episodeId)
+    fun podcastFiltersFlow(context: Context, origin: String): Flow<FilterSettings?> =
+        prefsFlow(context) { podcastFilters(context, origin) }
+
+    fun effectiveFilterSettings(context: Context, episodeId: String): FilterSettings {
+        val origin = prefs(context).all.keys.asSequence()
+            .filter { it.startsWith(PREFIX_PODCAST_LEVEL) }
+            .map { it.removePrefix(PREFIX_PODCAST_LEVEL) }
+            .filter { episodeId.startsWith("$it:") }
+            .maxByOrNull { it.length }
+        return origin?.let { podcastFilters(context, it) } ?: getFilterSettings(context)
+    }
 
     /**
      * [effectiveFilterSettings] for one episode, read off the main thread and updated as the
@@ -233,9 +254,6 @@ object HushCastPrefs {
 
     /** The global filter settings, updated as they change. */
     fun filterSettingsFlow(context: Context): Flow<FilterSettings> = prefsFlow(context) { getFilterSettings(context) }
-
-    fun podcastProfanityLevelFlow(context: Context, origin: String): Flow<ProfanityLevel?> =
-        prefsFlow(context) { getPodcastProfanityLevel(context, origin) }
 
     private fun <T> prefsFlow(context: Context, read: () -> T): Flow<T> = callbackFlow {
         val p = prefs(context)

@@ -227,17 +227,7 @@ class PodcastUpdateWork(
             firstError = firstError.get()
         )
         runCatching { onFeedsDone(summary) }.onFailure { if (it is CancellationException) throw it }
-        // New drops reach the playing station's lineup (and the Scanner's dial) without a re-tune.
-        if (summary.newEpisodes > 0) app.hushpod.scanner.LineupRefreshBus.invalidate()
-
-        runCatching {
-            app.hushpod.scanner.StationPrewarmScheduler.prewarmAllStationsIfEligible(
-                context = context,
-                db = db,
-                settingsRepository = settingsRepository
-            )
-        }.onFailure { if (it is CancellationException) throw it else Log.w(TAG, "Station pre-warm failed", it) }
-
+        if (summary.newEpisodes > 0) app.hushpod.playback.LineupRefreshBus.invalidate()
         runCatching { queueStalePipelineReruns() }
             .onFailure { if (it is CancellationException) throw it else Log.w(TAG, "Stale re-runs failed", it) }
 

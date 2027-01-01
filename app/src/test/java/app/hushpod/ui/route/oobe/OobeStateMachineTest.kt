@@ -10,35 +10,33 @@ import org.junit.Test
 class OobeStateMachineTest {
 
     @Test
-    fun `visibleSteps uses unified 5-step flow including SCANNER for all modes`() {
+    fun `visibleSteps uses a four-step flow for all modes`() {
         val onDeviceSteps = OobeStepNavigator.visibleSteps(OobeAiMode.ON_DEVICE)
-        assertEquals(5, onDeviceSteps.size)
+        assertEquals(4, onDeviceSteps.size)
         assertFalse(OobeStep.MODEL_DOWNLOAD in onDeviceSteps)
-        assertEquals(OobeStep.SCANNER, onDeviceSteps.last())
+        assertEquals(OobeStep.PODCAST_AND_PERMISSIONS, onDeviceSteps.last())
 
         val defaultSteps = OobeStepNavigator.visibleSteps(null)
         assertEquals(onDeviceSteps, defaultSteps)
 
 
         val ownComputerSteps = OobeStepNavigator.visibleSteps(OobeAiMode.OWN_COMPUTER)
-        assertEquals(5, ownComputerSteps.size)
+        assertEquals(4, ownComputerSteps.size)
         assertFalse(OobeStep.MODEL_DOWNLOAD in ownComputerSteps)
-        assertEquals(OobeStep.SCANNER, ownComputerSteps.last())
+        assertEquals(OobeStep.PODCAST_AND_PERMISSIONS, ownComputerSteps.last())
     }
 
     @Test
-    fun `nextStep and previousStep traverse ON_DEVICE path through SCANNER`() {
+    fun `nextStep and previousStep traverse ON_DEVICE path through podcast selection`() {
         val mode = OobeAiMode.ON_DEVICE
         assertEquals(OobeStep.AI_MODE, OobeStepNavigator.nextStep(OobeStep.WELCOME, mode))
         assertEquals(OobeStep.CONTENT_FILTERS, OobeStepNavigator.nextStep(OobeStep.AI_MODE, mode))
         assertEquals(OobeStep.PODCAST_AND_PERMISSIONS, OobeStepNavigator.nextStep(OobeStep.CONTENT_FILTERS, mode))
-        assertEquals(OobeStep.SCANNER, OobeStepNavigator.nextStep(OobeStep.PODCAST_AND_PERMISSIONS, mode))
-        assertNull(OobeStepNavigator.nextStep(OobeStep.SCANNER, mode))
+        assertNull(OobeStepNavigator.nextStep(OobeStep.PODCAST_AND_PERMISSIONS, mode))
 
         assertNull(OobeStepNavigator.previousStep(OobeStep.WELCOME, mode))
         assertEquals(OobeStep.WELCOME, OobeStepNavigator.previousStep(OobeStep.AI_MODE, mode))
         assertEquals(OobeStep.AI_MODE, OobeStepNavigator.previousStep(OobeStep.CONTENT_FILTERS, mode))
-        assertEquals(OobeStep.PODCAST_AND_PERMISSIONS, OobeStepNavigator.previousStep(OobeStep.SCANNER, mode))
     }
 
     @Test
@@ -54,19 +52,18 @@ class OobeStateMachineTest {
     }
 
     @Test
-    fun `progressFraction scales from first to fifth step`() {
+    fun `progressFraction scales from first to fourth step`() {
         val mode = OobeAiMode.OWN_COMPUTER
-        assertEquals(0.20f, OobeStepNavigator.progressFraction(OobeStep.WELCOME, mode), 0.001f)
-        assertEquals(0.40f, OobeStepNavigator.progressFraction(OobeStep.AI_MODE, mode), 0.001f)
-        assertEquals(0.60f, OobeStepNavigator.progressFraction(OobeStep.CONTENT_FILTERS, mode), 0.001f)
-        assertEquals(0.80f, OobeStepNavigator.progressFraction(OobeStep.PODCAST_AND_PERMISSIONS, mode), 0.001f)
-        assertEquals(1.00f, OobeStepNavigator.progressFraction(OobeStep.SCANNER, mode), 0.001f)
+        assertEquals(0.25f, OobeStepNavigator.progressFraction(OobeStep.WELCOME, mode), 0.001f)
+        assertEquals(0.50f, OobeStepNavigator.progressFraction(OobeStep.AI_MODE, mode), 0.001f)
+        assertEquals(0.75f, OobeStepNavigator.progressFraction(OobeStep.CONTENT_FILTERS, mode), 0.001f)
+        assertEquals(1.00f, OobeStepNavigator.progressFraction(OobeStep.PODCAST_AND_PERMISSIONS, mode), 0.001f)
     }
 
     @Test
-    fun `canProceed enforces AI mode selection, worker verification, and skippable SCANNER step`() {
+    fun `canProceed enforces AI mode selection and worker verification`() {
         assertTrue(OobeStepNavigator.canProceed(OobeStateSnapshot(currentStep = OobeStep.WELCOME)))
-        assertTrue(OobeStepNavigator.canProceed(OobeStateSnapshot(currentStep = OobeStep.SCANNER)))
+        assertTrue(OobeStepNavigator.canProceed(OobeStateSnapshot(currentStep = OobeStep.PODCAST_AND_PERMISSIONS)))
 
         assertFalse(
             OobeStepNavigator.canProceed(
@@ -167,6 +164,6 @@ class OobeStateMachineTest {
     fun `stepNumber counts only the visible steps`() {
         assertEquals(1, OobeStepNavigator.stepNumber(OobeStep.WELCOME, OobeAiMode.ON_DEVICE))
         assertEquals(3, OobeStepNavigator.stepNumber(OobeStep.CONTENT_FILTERS, OobeAiMode.ON_DEVICE))
-        assertEquals(5, OobeStepNavigator.stepNumber(OobeStep.SCANNER, OobeAiMode.OWN_COMPUTER))
+        assertEquals(4, OobeStepNavigator.stepNumber(OobeStep.PODCAST_AND_PERMISSIONS, OobeAiMode.OWN_COMPUTER))
     }
 }

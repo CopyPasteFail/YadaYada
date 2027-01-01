@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.os.Parcelable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -76,10 +74,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.compose.ui.res.stringResource
 import app.hushpod.R
-import app.hushpod.api.db.model.StationWithDetails
-import app.hushpod.scanner.HushStationSharePayload
 import app.hushpod.ui.component.common.SwitchableDynamicMaterialExpressiveTheme
-import app.hushpod.ui.component.common.swipeable.SwipeQueuePromptDialogHost
 import app.hushpod.ui.component.media.FloatingMediaPlayer
 import app.hushpod.ui.component.media.LocalFloatingMediaPlayerHeight
 import app.hushpod.ui.component.media.LocalFloatingMediaPlayerShown
@@ -92,22 +87,17 @@ import app.hushpod.ui.navigation.NavBarScaffold
 import app.hushpod.ui.navigation.Navigation
 import app.hushpod.ui.navigation.Oobe
 import app.hushpod.ui.navigation.PodiumNavKey
-import app.hushpod.ui.navigation.Scanner
 import app.hushpod.ui.navigation.Settings
 import app.hushpod.ui.navigation.isBottomBar
 import app.hushpod.ui.route.settings.SettingsPane
 import app.hushpod.ui.route.settings.SettingsPaneKey
 import app.hushpod.ui.route.settings.pane.AppearanceSettingsSection
 import app.hushpod.ui.route.settings.pane.SettingsAppearanceKey
-import app.hushpod.ui.scanner.StationEditorSheet
-import app.hushpod.ui.scanner.StationImportSheet
-import app.hushpod.ui.scanner.StationShareSheet
-import app.hushpod.ui.scanner.UnifiedLineupSheet
 import app.hushpod.ui.view.model.PodcastDetailView
 import app.hushpod.ui.view.model.PodcastEpisodeDetailView
 import app.hushpod.ui.vm.MainViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
@@ -181,18 +171,18 @@ fun detailExitSpec(): androidx.compose.animation.ExitTransition {
 }
 
 
+val LocalRootSnackbarHostState = androidx.compose.runtime.compositionLocalOf<SnackbarHostState?> { null }
+
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(
     ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class
+    ExperimentalMaterial3Api::class
 )
 @Composable
 fun Main(
     deepLink: DeepLink?,
     pendingOpmlUri: android.net.Uri? = null,
     onConsumePendingOpmlUri: () -> Unit = {},
-    pendingStationImport: HushStationSharePayload? = null,
-    onConsumePendingStationImport: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
 
@@ -215,21 +205,10 @@ fun Main(
     }
 
     val settingsRepository = LocalSettingsRepository.current
-    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
-    // Instant Scanner tab: build its channels in the background shortly after launch (once per process), so the
-    // first visit draws the dial and On Air card on its first frame instead of popping them in after a second.
-    LaunchedEffect(scannerEnabled) {
-        if (scannerEnabled) {
-            kotlinx.coroutines.delay(1_200L)
-            app.hushpod.ui.scanner.ScannerTabCache.prewarm(context, db, settingsRepository)
-        }
-    }
-    val fiveTabHintPending by settingsRepository.scanner.fiveTabHintPending.collectAsState(initial = false)
     val bottomBarRaw = settingsRepository.appearance.bottomBarItemsRaw
-        .collectAsState(if (scannerEnabled) "HOME,SCANNER,DISCOVER,LIBRARY" else "HOME,DISCOVER,LIBRARY")
-    val enabledBottomBarNavKeys = remember(bottomBarRaw.value, scannerEnabled) {
+        .collectAsState("HOME,DISCOVER,LIBRARY")
+    val enabledBottomBarNavKeys = remember(bottomBarRaw.value) {
         app.hushpod.ui.navigation.NavBarItems.parseList(bottomBarRaw.value)
-            .filter { scannerEnabled || it != app.hushpod.ui.navigation.NavBarItems.SCANNER }
             .map { it.navKey }
             .toSet()
     }
@@ -243,12 +222,7 @@ fun Main(
     }
     // B6: where Back from another root goes.  Follows the setting if it changes while running.
     val startKey by remember(settingsRepository) {
-        combine(
-            settingsRepository.appearance.startupDestination,
-            settingsRepository.scanner.scannerEnabled
-        ) { dest, scannerOn ->
-            app.hushpod.ui.navigation.parseStartupDestination(dest, scannerOn)
-        }
+        settingsRepository.appearance.startupDestination.map { app.hushpod.ui.navigation.parseStartupDestination(it) }
     }.collectAsState(preloadedStartKey)
 
     val backStack = rememberNavBackStack(initialRoute)
@@ -258,27 +232,8 @@ fun Main(
     val navigationScaffoldState = rememberNavigationSuiteScaffoldState()
     val navigationScaffoldLayoutType = app.hushpod.ui.navigation.appNavigationSuiteType()
 
-    var activeStationImport by remember { mutableStateOf<HushStationSharePayload?>(null) }
-    var editingStationFromLineup by remember { mutableStateOf<StationWithDetails?>(null) }
-    var sharingStationFromEditor by remember { mutableStateOf<StationWithDetails?>(null) }
-    var showTurnOffScannerConfirm by remember { mutableStateOf(false) }
     val rootSnackbarHostState = remember { SnackbarHostState() }
 
-    val allActiveStations by remember(db, scannerEnabled) {
-        if (scannerEnabled) db.stations().observeActiveStations()
-        else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
-    val activeSourceRaw by app.hushpod.background.PlaybackStatePrefs.activeSourceFlow.collectAsState()
-    val activeScannerStation = remember(scannerEnabled, activeSourceRaw, allActiveStations) {
-        if (!scannerEnabled) null
-        else when (val parsed = app.hushpod.background.PlaybackStatePrefs.parseSource(activeSourceRaw)) {
-            is app.hushpod.background.ActivePlaybackSource.Station ->
-                allActiveStations.firstOrNull { it.station.id == parsed.stationId }
-            else -> null
-        }
-    }
-    val tuneMotionEnabled by settingsRepository.scanner.tuneMotionEnabled.collectAsState(initial = true)
-    val scannerMotionEnabled = app.hushpod.ui.scanner.rememberScannerMotionEnabled(tuneMotionEnabled)
 
     fun listDetailBack() {
         scope.launch {
@@ -308,21 +263,6 @@ fun Main(
         } else {
             backStack.add(key)
         }
-    }
-
-    LaunchedEffect(scannerEnabled) {
-        if (!scannerEnabled && backStack.any { it is Scanner }) {
-            backStack.removeAll { it is Scanner }
-            if (backStack.isEmpty()) {
-                backStack.add(Home)
-            }
-        }
-    }
-
-    LaunchedEffect(pendingStationImport) {
-        val payload = pendingStationImport ?: return@LaunchedEffect
-        onConsumePendingStationImport()
-        activeStationImport = payload
     }
 
     LaunchedEffect(
@@ -369,18 +309,11 @@ fun Main(
     }
 
     val floatingMediaPlayerShown = remember { mutableStateOf(false) }
-    val floatingStationRailShown = remember { mutableStateOf(false) }
     val floatingMediaPlayerHeightAnimation = remember { Animatable(0f) }
     val showQueueBottomSheet = remember { mutableStateOf(false) }
 
-    SharedTransitionLayout {
         CompositionLocalProvider(
-            app.hushpod.ui.scanner.LocalSharedTransitionScope provides this,
-            app.hushpod.ui.scanner.LocalNowPlayingVisible provides vm.showMediaPlayerBottomSheet.value,
-            app.hushpod.ui.scanner.LocalActiveScannerStation provides activeScannerStation,
-            app.hushpod.ui.scanner.LocalRootSnackbarHostState provides rootSnackbarHostState,
-            app.hushpod.ui.scanner.LocalRequestTurnOffScanner provides { showTurnOffScannerConfirm = true },
-            app.hushpod.ui.scanner.LocalOpenNowPlaying provides { vm.showMediaPlayerBottomSheet.value = true }
+            LocalRootSnackbarHostState provides rootSnackbarHostState,
         ) {
         Box(Modifier.fillMaxSize()) {
     NavBarScaffold(
@@ -404,7 +337,6 @@ fun Main(
                 LocalFloatingMediaPlayerHeight provides app.hushpod.ui.component.media
                     .floatingMediaPlayerInset(
                         progress = floatingMediaPlayerHeightAnimation.value,
-                        withStationRail = floatingStationRailShown.value
                     ),
                 LocalFloatingMediaPlayerShown provides floatingMediaPlayerShown.value
             ) {
@@ -557,21 +489,9 @@ fun Main(
                             )
                         }
                     },
-                    onStationRailShownChange = { shown ->
-                        floatingStationRailShown.value = shown
-                    },
                     onOpenQueue = {
                         showQueueBottomSheet.value = true
                     },
-                    onOpenScanner = if (scannerEnabled) {
-                        {
-                            if (backStack.lastOrNull() !is Scanner) {
-                                backStack.clear()
-                                backStack.add(Scanner)
-                            }
-                            listDetailBack()
-                        }
-                    } else null,
                     onClick = {
                         vm.showMediaPlayerBottomSheet.value = true
                     }
@@ -620,27 +540,6 @@ fun Main(
         }
 
         if (showQueueBottomSheet.value) {
-            if (scannerEnabled) {
-                UnifiedLineupSheet(
-                    onOpenEpisode = { origin, id ->
-                        showQueueBottomSheet.value = false
-                        scope.launch {
-                            listDetailNavigator.navigateTo(
-                                pane = ThreePaneScaffoldRole.Primary,
-                                contentKey = DetailPaneKey.EpisodeKey(
-                                    episodeOrigin = origin,
-                                    episodeId = id
-                                )
-                            )
-                        }
-                    },
-                    onEditStation = { details ->
-                        showQueueBottomSheet.value = false
-                        editingStationFromLineup = details
-                    },
-                    onDismiss = { showQueueBottomSheet.value = false }
-                )
-            } else {
                 MediaPlayerQueueBottomSheet(
                     onOpenEpisode = { origin, id ->
                         showQueueBottomSheet.value = false
@@ -657,163 +556,7 @@ fun Main(
                     },
                     onDismiss = { showQueueBottomSheet.value = false }
                 )
-            }
         }
-
-        editingStationFromLineup?.let { details ->
-            val editedStationId = details.station.id
-            StationEditorSheet(
-                details = details,
-                allStations = allActiveStations,
-                db = db,
-                settingsRepository = settingsRepository,
-                onSaved = {
-                    // No re-tune (it paused and rewound the episode); the service refreshes what plays next.
-                    editingStationFromLineup = null
-                },
-                onDeleted = {
-                    editingStationFromLineup = null
-                    if (activeSourceRaw == "station:$editedStationId") {
-                        playerVm.tuneSource(app.hushpod.background.PlaybackStatePrefs.SOURCE_UP_NEXT, autoPlay = false)
-                    }
-                },
-                onShare = { toShare ->
-                    editingStationFromLineup = null
-                    sharingStationFromEditor = toShare
-                },
-                onDismiss = { editingStationFromLineup = null }
-            )
-        }
-
-        sharingStationFromEditor?.let { details ->
-            StationShareSheet(
-                details = details,
-                db = db,
-                onDismiss = { sharingStationFromEditor = null }
-            )
-        }
-
-        activeStationImport?.let { payload ->
-            StationImportSheet(
-                payload = payload,
-                db = db,
-                settingsRepository = settingsRepository,
-                onImported = { importedStation ->
-                    activeStationImport = null
-                    scope.launch {
-                        settingsRepository.scanner.setScannerEnabled(true)
-                        if (backStack.lastOrNull() !is Scanner) {
-                            backStack.clear()
-                            backStack.add(Scanner)
-                        }
-                        listDetailBack()
-                        // An import doesn't take over what's playing; offer "Tune in".
-                        val res = rootSnackbarHostState.showSnackbar(
-                            message = resources.getString(R.string.scanner_station_imported, importedStation.name),
-                            actionLabel = resources.getString(R.string.scanner_action_tune_in),
-                            withDismissAction = true,
-                            duration = SnackbarDuration.Long
-                        )
-                        if (res == SnackbarResult.ActionPerformed) {
-                            playerVm.tuneSource("station:${importedStation.id}", autoPlay = true)
-                        }
-                    }
-                },
-                onDismiss = { activeStationImport = null }
-            )
-        }
-
-        if (showTurnOffScannerConfirm) {
-            AlertDialog(
-                onDismissRequest = { showTurnOffScannerConfirm = false },
-                icon = { Icon(Icons.Rounded.Radio, contentDescription = null) },
-                title = { Text(stringResource(R.string.scanner_turn_off_title)) },
-                text = {
-                    Text(stringResource(R.string.scanner_turn_off_body))
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            showTurnOffScannerConfirm = false
-                            scope.launch {
-                                // Forget an older turn-off; the player service saves what's on now (if anything).
-                                app.hushpod.background.PlaybackStatePrefs.saveScannerOffSource(context, null)
-                                settingsRepository.scanner.setScannerEnabled(false)
-                                backStack.clear()
-                                backStack.add(Home)
-                                listDetailBack()
-                                val res = rootSnackbarHostState.showSnackbar(
-                                    message = resources.getString(R.string.scanner_turned_off),
-                                    actionLabel = resources.getString(R.string.scanner_action_undo),
-                                    withDismissAction = true,
-                                    duration = SnackbarDuration.Long
-                                )
-                                if (res == SnackbarResult.ActionPerformed) {
-                                    // The service switched to Up Next when the Scanner went off; Undo tunes back to
-                                    // the station that was on, playing or paused as it was then.
-                                    val saved = app.hushpod.background.PlaybackStatePrefs.takeScannerOffSource(context)
-                                    settingsRepository.scanner.setScannerEnabled(true)
-                                    saved?.let { (raw, wasPlaying) -> playerVm.tuneSource(raw, autoPlay = wasPlaying) }
-                                }
-                            }
-                        }
-                    ) { Text(stringResource(R.string.scanner_turn_off_confirm)) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showTurnOffScannerConfirm = false }) {
-                        Text(stringResource(R.string.common_action_cancel))
-                    }
-                }
-            )
-        }
-
-        if (fiveTabHintPending && backStack.lastOrNull() !is Oobe) {
-            AlertDialog(
-                onDismissRequest = {
-                    scope.launch { settingsRepository.scanner.dismissFiveTabHint() }
-                },
-                icon = {
-                    Icon(Icons.Rounded.Radio, contentDescription = null)
-                },
-                title = {
-                    Text(stringResource(R.string.scanner_tabs_full_title))
-                },
-                text = {
-                    Text(stringResource(R.string.scanner_tabs_full_body))
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                settingsRepository.scanner.dismissFiveTabHint()
-                                if (backStack.lastOrNull() !is Settings) {
-                                    backStack.add(Settings)
-                                }
-                                listDetailNavigator.navigateTo(
-                                    pane = ThreePaneScaffoldRole.Primary,
-                                    contentKey = DetailPaneKey.SettingsKey(
-                                        SettingsAppearanceKey(AppearanceSettingsSection.NAVIGATION)
-                                    )
-                                )
-                            }
-                        }
-                    ) {
-                        Text(stringResource(R.string.scanner_tabs_full_customize))
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            scope.launch { settingsRepository.scanner.dismissFiveTabHint() }
-                        }
-                    ) {
-                        Text(stringResource(R.string.scanner_tabs_full_got_it))
-                    }
-                }
-            )
-        }
-
-        SwipeQueuePromptDialogHost()
     }
 
     SnackbarHost(
@@ -825,12 +568,11 @@ fun Main(
     )
     }
     }
-    }
 }
 
 @OptIn(
     ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class
+    ExperimentalMaterial3Api::class
 )
 @Composable
 private fun ThreePaneScaffoldPaneScope.DetailPane(

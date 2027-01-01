@@ -206,7 +206,7 @@ class PodcastDetailViewModel(
             db.podcastEpisodePlayStates()
                 .savePlayed(bundle.episode.id, true)
 
-            app.hushpod.scanner.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, bundle.episode.id)
+            app.hushpod.playback.PlaybackOrchestrator.onEpisodeCompletedGlobally(db, bundle.episode.id)
 
             db.syncActions()
                 .addPlayState(

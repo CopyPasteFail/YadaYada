@@ -51,7 +51,7 @@ import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.ui.helper.LocalDatabase
-import app.hushpod.ui.scanner.audioCheckMessageRes
+import app.hushpod.ui.component.media.audioCheckMessageRes
 import app.hushpod.ui.theme.Typography
 import app.hushpod.utils.getEpisodeId
 import kotlinx.coroutines.flow.distinctUntilChanged

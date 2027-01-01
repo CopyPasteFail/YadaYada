@@ -60,7 +60,7 @@ internal fun <T> FilterChoices(
         options.forEach { option ->
             ToggleButton(
                 checked = option == selected,
-                onCheckedChange = { if (it) onSelect(option) },
+                onCheckedChange = { onSelect(option) },
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                 modifier = Modifier.semantics { role = Role.RadioButton },
             ) {

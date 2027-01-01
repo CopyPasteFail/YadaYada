@@ -20,9 +20,8 @@ import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.PodcastAdPolicyEntity
+import app.hushpod.backup.FeedPrivacy
 import app.hushpod.manager.DatabaseManager
-import app.hushpod.scanner.HushStationSharePayload
-import app.hushpod.scanner.StationPortabilityManager
 import app.hushpod.utils.sha256
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -38,10 +37,10 @@ internal fun publicFeed(url: String): Boolean {
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
     return uri.scheme.equals("https", true) && !uri.host.isNullOrBlank() &&
         uri.userInfo == null && uri.query == null && uri.fragment == null &&
-        !StationPortabilityManager.isPrivateFeedUrl(url)
+        !FeedPrivacy.isPrivateFeedUrl(url)
 }
 
-internal fun PodcastModel.portable() = !StationPortabilityManager.isPrivatePodcast(this) && publicFeed(fetchFeedUrl())
+internal fun PodcastModel.portable() = !FeedPrivacy.isPrivatePodcast(this) && publicFeed(fetchFeedUrl())
 
 @Serializable
 internal data class Progress(
@@ -70,6 +69,9 @@ internal data class Show(
     val disabled: Boolean,
     val skipStart: Int,
     val skipEnd: Int,
+    val profanity: ProfanityLevel? = null,
+    val explicit: Boolean = false,
+    val religious: Boolean = false,
     val progress: MutableMap<String, Progress> = mutableMapOf(),
     val queue: MutableMap<String, Int> = mutableMapOf(),
     val memberships: MutableList<Membership> = mutableListOf(),
@@ -95,7 +97,6 @@ private data class Snapshot(
     val version: Int,
     val shows: List<Show>,
     val lists: List<Playlist>,
-    val stations: List<HushStationSharePayload>,
     val history: List<Visit>,
     val speed: Float,
     val ads: AdPolicyMode,
@@ -139,6 +140,7 @@ private suspend fun Context.snapshot(db: AppDatabase): Snapshot {
     val shows =
         subscriptions.associate { (subscription, podcast) ->
             val origin = podcast.origin
+            val filters = HushCastPrefs.podcastFiltersFlow(this, origin).first()
             origin to
                 Show(
                     podcast.fetchFeedUrl(),
@@ -152,6 +154,9 @@ private suspend fun Context.snapshot(db: AppDatabase): Snapshot {
                     prefs.isPodcastDisableAutoProcess(origin),
                     podcast.skipBeginning,
                     podcast.skipEnding,
+                    profanity = filters?.profanity,
+                    explicit = filters?.explicit ?: false,
+                    religious = filters?.religious ?: false,
                 )
         }
     for ((state, episode) in db.podcastEpisodePlayStates().allSync()) {
@@ -176,17 +181,11 @@ private suspend fun Context.snapshot(db: AppDatabase): Snapshot {
         db.podcastHistory().get().first().mapNotNull { (history, episode) ->
             indices[episode.origin]?.let { Visit(it, episode.key(), history.timestamp) }
         }
-    val podcasts = subscriptions.associate { it.podcast.origin to it.podcast.copy(link = "", imageUrl = "", podcastGuid = "") }
-    val stations =
-        db.stations().getActiveStationsSync().map {
-            StationPortabilityManager.exportStation(it, podcasts).payload
-        }
     val filters = HushCastPrefs.getFilterSettings(this)
     return Snapshot(
         1,
         shows.values.toList(),
         lists,
-        stations,
         visits,
         settings.behavior.playerPlaybackSpeed.first(),
         prefs.adPolicyMode.first(),
@@ -221,7 +220,6 @@ private suspend fun Context.restore(
     HushCastPrefs.setFilterSettings(this, FilterSettings(data.profanity, data.explicit, data.religious))
     val policy = AutoMuteDatabase.getInstance(this).dao()
     val visits = data.history.groupBy { it.feedIndex }
-    val feeds = data.shows.map { it.feed }.toSet()
     db.withTransaction {
         val lists =
             data.lists.associate {
@@ -247,18 +245,12 @@ private suspend fun Context.restore(
             db.podcastSubscriptions().subscribe(url)
             settings.behavior.setPodcastPlaybackSpeed(url, show.speed)
             prefs.setPodcastWordMuting(url, show.mute)
+            show.profanity?.let { HushCastPrefs.setPodcastFilters(this@restore, url, FilterSettings(it, show.explicit, show.religious)) }
             prefs.setPodcastAutoSkipClasses(url, show.classes)
             prefs.setPodcastDisableAutoProcess(url, show.disabled)
             show.ads?.let { policy.upsertPodcastAdPolicy(PodcastAdPolicyEntity(url, it)) }
             val items = show.memberships.map { it.copy(list = lists.getValue(it.list)) }.toMutableList()
             pending(url).writeText(Json.encodeToString(Pending(show.copy(memberships = items), visits[index].orEmpty())))
-        }
-        data.stations.forEachIndexed { index, station ->
-            val members = station.shows.associateBy { it.feedUrl }.filterKeys { it in feeds }
-            val (model, shows) =
-                StationPortabilityManager
-                    .toStationEntities(station, members.keys.toList(), index, matchedDtosByOrigin = members)
-            db.stations().saveStationWithShows(model, shows)
         }
     }
 }
@@ -325,7 +317,7 @@ class LibraryBackupAgent : BackupAgentHelper() {
     override fun onRestoreFinished() {
         try {
             if (snapshotFile.length() in 1L..MAX_BYTES.toLong()) {
-                val data = Json.decodeFromString<Snapshot>(snapshotFile.readText())
+                val data = Json { ignoreUnknownKeys = true }.decodeFromString<Snapshot>(snapshotFile.readText())
                 runBlocking(Dispatchers.IO) {
                     this@LibraryBackupAgent.restore(DatabaseManager.build(this@LibraryBackupAgent), data)
                 }

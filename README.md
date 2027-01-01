@@ -8,7 +8,10 @@ An Android podcast player that finds ads in downloaded episodes and skips them d
 
 1. Choose on-device processing and download the models over Wi-Fi.
 2. Import an OPML subscription list or add an HTTPS feed. OPML does not transfer playback history.
-3. Enable sponsor skipping for a show, download an episode and wait for analysis. You can listen before it finishes. Check an unexpected skip with Undo.
+3. Download an episode. Auto-skip jumps past detected ads. Manual skip shows a skip button instead. Use Undo if the player skips something you want to hear.
+4. Tap the shield in the full player to change filters while you listen. Choose Original audio, Ads only, Balanced, Family-friendly or Custom. Apply it to this episode, keep it across shows until you change it, or save it for this podcast. Playback speed stays the same.
+
+For a checked download, switching profiles uses the existing timestamps. If you want playback to wait for analysis, turn on **Wait for filtering before playing**. Choosing Family-friendly alone still allows unchecked audio when that setting is off.
 
 ## Privacy
 
@@ -35,7 +38,7 @@ Follow the [native Windows setup](desktop-worker/README.md) to pair a PC. It use
 
 ## Backups and updates
 
-Android backup uses a versioned snapshot of public HTTPS subscriptions, selected global and per-show settings, lists, stations, progress, history and queue order. URLs with credentials, query strings, fragments or recognized private patterns are omitted. A feed with a secret hidden in an ordinary-looking path may evade detection. Mark private feeds as private. OPML export follows the same exclusions.
+Android backup uses a versioned snapshot of public HTTPS subscriptions, selected global and per-show settings, lists, progress, history and queue order. URLs with credentials, query strings, fragments or recognized private patterns are omitted. A feed with a secret hidden in an ordinary-looking path may evade detection. Mark private feeds as private. OPML export follows the same exclusions.
 
 Episode state is matched after a successful feed refresh. Missing or ambiguous episodes cannot be recovered. Audio, models, ad timestamps, transcripts, sync credentials and worker pairing stay local. Re-pair your PC and add private subscriptions again on a new phone.
 

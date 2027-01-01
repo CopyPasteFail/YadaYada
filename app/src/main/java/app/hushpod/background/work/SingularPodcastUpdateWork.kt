@@ -73,7 +73,7 @@ class SingularPodcastUpdateWork(
                 .getOrDefault(emptyList())
 
             val subscription = db.podcastSubscriptions().getSync(podcast.origin)
-            if (inserted.isNotEmpty()) app.hushpod.scanner.LineupRefreshBus.invalidate()
+            if (inserted.isNotEmpty()) app.hushpod.playback.LineupRefreshBus.invalidate()
             if (subscription?.enableAutoDownload == true && inserted.isNotEmpty()) {
                 for (episode in inserted) {
                     try {
@@ -102,10 +102,6 @@ class SingularPodcastUpdateWork(
             if (subscription != null && subscription.extrasVersion != FEED_EXTRAS_VERSION) {
                 db.podcastSubscriptions().setExtrasVersion(podcast.origin, FEED_EXTRAS_VERSION)
             }
-            app.hushpod.scanner.StationPrewarmScheduler.enqueueAsync(
-                context = context,
-                onlyForOrigin = podcast.origin
-            )
 
             // Chapters last, without holding up the caller (the podcast screen's refresh).
             EpisodeChapterHelper.launchCandidateChapterFetch(db, chapterCandidates)

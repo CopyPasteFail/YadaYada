@@ -81,7 +81,7 @@ class FilterChoicesTest {
         // Ads and words each have an Off option, in that order.
         val off = compose.onAllNodesWithText(context.getString(R.string.oobe_level_off))
         off[0].performScrollTo().performClick()
-        node(R.string.station_editor_preset_custom).assertExists()
+        node(R.string.profile_custom).assertExists()
         tap(R.string.oobe_preset_family)
         compose.runOnIdle {
             assertEquals(AdPolicyMode.OFF, config.adPolicy)

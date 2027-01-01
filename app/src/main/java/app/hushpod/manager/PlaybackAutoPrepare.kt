@@ -15,14 +15,14 @@ import kotlinx.coroutines.flow.first
 
 /**
  * What playing or queueing an episode does with your download and Clean Audio settings, the same for Up Next,
- * stations and playlists:
+ * and playlists.
  *  - not downloaded, and "Auto-download queued episodes" is on (or Clean Audio is active and Yada Yada's
  *    auto-download for what you play is on): download it, as an automatic download (its network rules apply);
  * Nothing is repeated: an episode already downloading, checked, being checked, or whose check you cancelled
  * is left alone. A download whose file is gone counts as not downloaded.
  *
  * @param protectionActive whether Clean Audio applies to this episode where it plays (word muting or ad
- *   skipping on), so a station set to Original audio never starts a check.
+ *   skipping on).
  */
 object PlaybackAutoPrepare {
 

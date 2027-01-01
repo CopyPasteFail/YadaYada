@@ -30,7 +30,6 @@ data class PodcastGridState(
 
 /**
  * Persists Pocket Casts-style podcast folders and custom drag-and-drop grid order.
- * Also performs one-way sync to any Scanner stations linked via `source_folder_id`.
  */
 object PodcastGridOrganization {
     private const val LEGACY_PREFS_NAME = "hushcast_podcast_grid"
@@ -87,8 +86,6 @@ object PodcastGridOrganization {
     private fun save(
         context: Context,
         next: PodcastGridState,
-        changedFolderIds: Set<String> = emptySet(),
-        deletedFolderIds: Set<String> = emptySet()
     ) {
         _state.value = next
         val encoded = json.encodeToString(next)
@@ -96,18 +93,6 @@ object PodcastGridOrganization {
         ioScope.launch {
             writeMutex.withLock {
             SettingsRepository(appContext).appearance.setPodcastGridStateRaw(encoded)
-            if (changedFolderIds.isNotEmpty() || deletedFolderIds.isNotEmpty()) {
-                runCatching {
-                    val stationDao = DatabaseManager.build(appContext).stations()
-                    for (deletedId in deletedFolderIds) {
-                        stationDao.unlinkAllForDeletedFolder(deletedId)
-                    }
-                    for (changedId in changedFolderIds) {
-                        val folder = next.folders.firstOrNull { it.id == changedId } ?: continue
-                        stationDao.syncFolderShowsOneWay(changedId, folder.origins)
-                    }
-                }
-            }
             }
         }
     }
@@ -137,7 +122,6 @@ object PodcastGridOrganization {
         save(
             context = context,
             next = cur.copy(folders = cleanedFolders + newFolder, customOrder = newOrder),
-            changedFolderIds = affectedFolderIds
         )
         return newFolder
     }
@@ -162,7 +146,6 @@ object PodcastGridOrganization {
         save(
             context = context,
             next = cur.copy(folders = cur.folders.filterNot { it.id == folderId }, customOrder = newOrder),
-            deletedFolderIds = setOf(folderId)
         )
     }
 
@@ -184,7 +167,6 @@ object PodcastGridOrganization {
         save(
             context = context,
             next = cur.copy(folders = updatedFolders, customOrder = newOrder),
-            changedFolderIds = affected
         )
     }
 
@@ -198,7 +180,6 @@ object PodcastGridOrganization {
         save(
             context = context,
             next = cur.copy(folders = updatedFolders, customOrder = newOrder),
-            changedFolderIds = setOf(folderId)
         )
     }
 
@@ -235,7 +216,6 @@ object PodcastGridOrganization {
         save(
             context = context,
             next = cur.copy(folders = updatedFolders),
-            changedFolderIds = if (didMove) setOf(folderId) else emptySet()
         )
     }
 

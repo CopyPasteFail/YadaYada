@@ -88,12 +88,9 @@ import app.hushpod.api.db.model.ListModel
 import app.hushpod.background.ActivePlaybackSource
 import app.hushpod.background.HushCastEngineBridge
 import app.hushpod.background.PlaybackStatePrefs
-import app.hushpod.scanner.ScannerPalette
 import app.hushpod.ui.dialog.ShimmerAsyncImage
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
-import app.hushpod.ui.scanner.ScannerFeedback
-import app.hushpod.ui.scanner.ScannerIcons
 import app.hushpod.ui.vm.MediaPlayerViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -105,7 +102,6 @@ val LocalFloatingMediaPlayerShown = compositionLocalOf { false }
 val LocalFloatingMediaPlayerHeight = compositionLocalOf { 0.dp }
 
 val FloatingMediaPlayerHeight = 72.dp
-val FloatingMediaPlayerStationRailHeight = 49.dp
 
 /**
  * The space the mini player takes at the bottom of lists, snackbars and FABs, for its show/hide
@@ -116,9 +112,8 @@ val FloatingMediaPlayerStationRailHeight = 49.dp
  * `Modifier.padding`, which throws on a negative value, so it is clamped here.  1.0.35 crashed
  * every time the full player opened because it wasn't.
  */
-fun floatingMediaPlayerInset(progress: Float, withStationRail: Boolean = false): Dp {
+fun floatingMediaPlayerInset(progress: Float): Dp {
     val totalHeight = FloatingMediaPlayerHeight +
-        (if (withStationRail) FloatingMediaPlayerStationRailHeight else 0.dp) +
         8.dp
     return totalHeight * progress.coerceIn(0f, 1f)
 }
@@ -132,9 +127,7 @@ fun FloatingMediaPlayer(
     hide: Boolean = false,
     showMediaPlayerBottomSheet: Boolean = false,
     onMediaPlayerShownChange: (shown: Boolean) -> Unit,
-    onStationRailShownChange: (shown: Boolean) -> Unit = {},
     onOpenQueue: (() -> Unit)? = null,
-    onOpenScanner: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -153,7 +146,8 @@ fun FloatingMediaPlayer(
     val prefsFilterSettings by remember(context, episodeId) {
         app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettingsFlow(context.applicationContext, episodeId)
     }.collectAsState(initial = null)
-    val activeFilterSettings = resolvedPolicy?.filterSettings ?: prefsFilterSettings
+    val currentPolicy = resolvedPolicy?.takeIf { it.episodeId == episodeId }
+    val activeFilterSettings = if (currentPolicy?.wordMutingEnabled == false) null else currentPolicy?.filterSettings ?: prefsFilterSettings
     val muteEntities = remember(rawMuteEntities.value, activeFilterSettings) {
         mutableStateOf(
             activeFilterSettings?.let { settings ->
@@ -163,78 +157,16 @@ fun FloatingMediaPlayer(
             } ?: emptyList()
         )
     }
-    val adEntities = remember(episodeId) {
+    val adEntities = remember(episodeId, currentPolicy?.adPolicy) {
+        if (currentPolicy?.adPolicy == app.hushpod.automute.dsp.AdPolicyMode.OFF) kotlinx.coroutines.flow.flowOf(emptyList()) else
         autoMuteDb.dao().observeAdSegmentsByEpisode(episodeId)
     }.collectAsState(initial = emptyList())
 
     val enableArtworkColors = settingsRepository.appearance.enableArtworkColors.collectAsState(true)
-    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
-    val showPlaylistsOnScanner by settingsRepository.scanner.showPlaylistsOnScanner.collectAsState(initial = true)
-    val sfxEnabled by settingsRepository.scanner.sfxEnabled.collectAsState(initial = true)
-    val hapticsEnabled by settingsRepository.scanner.hapticsEnabled.collectAsState(initial = true)
-    val loopAround by settingsRepository.scanner.loopAroundEnabled.collectAsState(initial = true)
-    val globalSpeed by settingsRepository.behavior.playerPlaybackSpeed.collectAsState(initial = 1.0f)
-    val activeSourceRaw by PlaybackStatePrefs.activeSourceFlow.collectAsState()
-    val activeSource = remember(activeSourceRaw) { PlaybackStatePrefs.parseSource(activeSourceRaw) }
     val waitingEpisodeId by HushCastEngineBridge.waitingForFilteringEpisodeId.collectAsState()
     val waitingFilteringError by HushCastEngineBridge.waitingForFilteringErrorFlow.collectAsState()
     val cleanAudioError = waitingFilteringError?.takeIf {
         !waitingEpisodeId.isNullOrBlank() && waitingEpisodeId == episodeId
-    }
-
-    val stations by remember(db, scannerEnabled) {
-        if (scannerEnabled) db.stations().observeActiveStations()
-        else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
-    val scannerLists by remember(db, scannerEnabled, showPlaylistsOnScanner) {
-        if (scannerEnabled && showPlaylistsOnScanner) db.lists().observeScannerLists()
-        else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
-
-    val activeStationDetails = remember(activeSource, stations) {
-        (activeSource as? ActivePlaybackSource.Station)?.let { st ->
-            stations.firstOrNull { it.station.id == st.stationId }
-        }
-    }
-    // A playing playlist that isn't on the Scanner still shows its name (it read "Up Next").
-    val activePlaylistId = (activeSource as? ActivePlaybackSource.Playlist)?.listId
-    val playingPlaylist by remember(db, activePlaylistId) {
-        observePlayingPlaylist(db, activePlaylistId)
-    }.collectAsState(initial = null)
-    val activePlaylistModel = remember(activePlaylistId, scannerLists, playingPlaylist) {
-        activePlaylistId?.let { id ->
-            scannerLists.firstOrNull { it.id == id } ?: playingPlaylist?.takeIf { it.id == id }
-        }
-    }
-    val isGuestPlaylist = activePlaylistModel != null && scannerLists.none { it.id == activePlaylistModel.id }
-
-    val totalDialChannels = 1 + stations.size + scannerLists.size + (if (isGuestPlaylist) 1 else 0)
-    val activeChannelIndex = remember(activeSource, stations, scannerLists, isGuestPlaylist) {
-        when (activeSource) {
-            is ActivePlaybackSource.UpNext -> 0
-            is ActivePlaybackSource.Station -> {
-                val idx = stations.indexOfFirst { it.station.id == activeSource.stationId }
-                if (idx >= 0) 1 + idx else 0
-            }
-            is ActivePlaybackSource.Playlist -> {
-                val idx = scannerLists.indexOfFirst { it.id == activeSource.listId }
-                when {
-                    idx >= 0 -> 1 + stations.size + idx
-                    isGuestPlaylist -> 1 + stations.size + scannerLists.size
-                    else -> 0
-                }
-            }
-        }
-    }
-    val canStepPrev = totalDialChannels > 1 && (loopAround || activeChannelIndex > 0)
-    val canStepNext = totalDialChannels > 1 && (loopAround || activeChannelIndex < totalDialChannels - 1)
-    val showStationRail = scannerEnabled && (
-        activeSource !is ActivePlaybackSource.UpNext ||
-            stations.isNotEmpty() ||
-            scannerLists.isNotEmpty()
-        )
-    LaunchedEffect(showStationRail) {
-        onStationRailShownChange(showStationRail)
     }
 
     val showMediaPlayer = remember { mutableStateOf(false) }
@@ -267,8 +199,7 @@ fun FloatingMediaPlayer(
                     seedColor = vm.metadataImageSeedColor
                 ) {
                     val cardShape = RoundedCornerShape(20.dp)
-                    val cardHeight = FloatingMediaPlayerHeight +
-                        (if (showStationRail) FloatingMediaPlayerStationRailHeight else 0.dp)
+                    val cardHeight = FloatingMediaPlayerHeight
                     val widthModifier = if (isWide) {
                         Modifier
                             .padding(start = 16.dp)
@@ -311,138 +242,6 @@ fun FloatingMediaPlayer(
                         onClick = onClick
                     ) {
                         Column(Modifier.fillMaxSize()) {
-                            if (showStationRail) {
-                                val isCheckingClean = !waitingEpisodeId.isNullOrBlank() &&
-                                    waitingEpisodeId == episodeId &&
-                                    cleanAudioError == null
-                                // The channel's own colour, as on the dial.
-                                val railPalette = ScannerPalette.deriveForTheme(
-                                    app.hushpod.scanner.ChannelAccent.hexFor(activeStationDetails, activePlaylistModel)
-                                )
-                                // Contrast-checked accent for the icon on the tinted rail.
-                                val railAccent = railPalette.accentText
-                                val railIcon = when {
-                                    activeStationDetails != null -> ScannerIcons.resolve(activeStationDetails.station.iconId)
-                                    activePlaylistModel != null -> activePlaylistModel.systemList()?.icon
-                                        ?: ScannerIcons.resolve(activePlaylistModel.iconId ?: "Headphones")
-                                    else -> Icons.AutoMirrored.Rounded.PlaylistPlay
-                                }
-                                val favoritesLabel = stringResource(R.string.system_lists_favorites_label)
-                                val railTitle = when {
-                                    activeStationDetails != null -> activeStationDetails.station.name
-                                    activePlaylistModel != null -> {
-                                        if (activePlaylistModel.systemList() != null) favoritesLabel
-                                        else activePlaylistModel.name
-                                    }
-                                    else -> stringResource(R.string.scanner_channel_up_next)
-                                }
-                                val railPolicySub = activeStationDetails?.station?.let { st ->
-                                    app.hushpod.ui.scanner.stationPolicyBadgeLabels(
-                                        station = st,
-                                        globalSpeed = globalSpeed,
-                                        includeHoldAndOffline = false
-                                    ).joinToString(" · ")
-                                }.orEmpty()
-                                val railBg = railPalette.container.copy(alpha = 0.65f)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .background(railBg)
-                                        .padding(start = 10.dp, end = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable {
-                                                if (onOpenScanner != null) onOpenScanner() else onClick()
-                                            }
-                                            .padding(horizontal = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = railIcon,
-                                            contentDescription = null,
-                                            tint = railAccent,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        val waitingForWifi by HushCastEngineBridge.waitingForWifiFlow.collectAsState()
-                                        val displayRailLabel = when {
-                                            cleanAudioError != null -> stringResource(R.string.scanner_rail_audio_check_failed, railTitle)
-                                            isCheckingClean && waitingForWifi -> stringResource(R.string.scanner_rail_waiting_for_wifi, railTitle)
-                                            isCheckingClean -> stringResource(R.string.scanner_rail_checking_audio, railTitle)
-                                            railPolicySub.isNotEmpty() -> "$railTitle · $railPolicySub"
-                                            else -> railTitle
-                                        }
-                                        Text(
-                                            text = displayRailLabel,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (cleanAudioError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .clickable(enabled = canStepPrev) {
-                                                    val prevIdx = if (activeChannelIndex > 0) activeChannelIndex - 1 else totalDialChannels - 1
-                                                    ScannerFeedback.fireStationLock(context, sfxEnabled, prevIdx, hapticsEnabled)
-                                                    vm.tuneAdjacentChannel(-1)
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.ChevronLeft,
-                                                contentDescription = stringResource(R.string.scanner_previous_channel),
-                                                tint = if (canStepPrev) {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                                                },
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(CircleShape)
-                                                .clickable(enabled = canStepNext) {
-                                                    val nextIdx = (activeChannelIndex + 1) % totalDialChannels.coerceAtLeast(1)
-                                                    ScannerFeedback.fireStationLock(context, sfxEnabled, nextIdx, hapticsEnabled)
-                                                    vm.tuneAdjacentChannel(+1)
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.ChevronRight,
-                                                contentDescription = stringResource(R.string.scanner_next_channel),
-                                                tint = if (canStepNext) {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                                                },
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                                )
-                            }
 
                             Row(
                                 Modifier
@@ -518,7 +317,7 @@ fun FloatingMediaPlayer(
                                     }
                                 }
 
-                                val effectiveError = vm.playerError ?: cleanAudioError?.let { stringResource(R.string.scanner_audio_check_failed_detail, it) }
+                                val effectiveError = vm.playerError ?: cleanAudioError?.let { stringResource(R.string.playback_audio_check_failed_detail, it) }
                                 if (effectiveError != null) {
                                     Row(
                                         modifier = Modifier
@@ -554,7 +353,7 @@ fun FloatingMediaPlayer(
                                                         }
                                                         android.widget.Toast.makeText(
                                                             context,
-                                                            app.hushpod.ui.scanner.audioCheckRetryMessageRes(outcome),
+                                                            app.hushpod.ui.component.media.audioCheckRetryMessageRes(outcome),
                                                             android.widget.Toast.LENGTH_SHORT
                                                         ).show()
                                                     }
@@ -562,7 +361,7 @@ fun FloatingMediaPlayer(
                                             },
                                             modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
-                                            Text(stringResource(R.string.scanner_action_retry))
+                                            Text(stringResource(R.string.playback_action_retry))
                                         }
                                     }
                                 } else {
@@ -713,13 +512,6 @@ fun FloatingMediaPlayer(
                                         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                                         label = "queueScale"
                                     )
-                                    val queuePal = activeStationDetails?.station?.accentColor?.let {
-                                        app.hushpod.scanner.ScannerPalette.deriveForTheme(it)
-                                    }
-                                    val isInfiniteQueue = activeStationDetails?.station?.let { st ->
-                                        st.fallbackEnum == app.hushpod.api.db.model.StationFallback.KEEP_PLAYING &&
-                                            st.recencyFilterEnum == app.hushpod.api.db.model.StationRecencyFilter.ANYTIME
-                                    } == true
                                     androidx.compose.material3.Surface(
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
@@ -728,9 +520,8 @@ fun FloatingMediaPlayer(
                                                 scaleY = queueScale
                                             },
                                         shape = CircleShape,
-                                        color = queuePal?.container ?: MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
-                                        // Count and icon sit on the station's container: its contrast-checked text tone.
-                                        contentColor = queuePal?.accentText ?: MaterialTheme.colorScheme.onSecondaryContainer,
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                         interactionSource = queueInteraction,
                                         onClick = openQueue
                                     ) {
@@ -738,7 +529,7 @@ fun FloatingMediaPlayer(
                                             modifier = Modifier
                                                 .heightIn(min = 48.dp)
                                                 .padding(
-                                                    horizontal = if (vm.queue.isNotEmpty() || isInfiniteQueue) 12.dp else 10.dp,
+                                                    horizontal = if (vm.queue.isNotEmpty()) 12.dp else 10.dp,
                                                     vertical = 6.dp
                                                 ),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -750,9 +541,8 @@ fun FloatingMediaPlayer(
                                                     targetState = vm.queue.size,
                                                     label = "queueCount"
                                                 ) { count ->
-                                                    val suffix = if (activeStationDetails != null && count >= 45) "+" else ""
                                                     Text(
-                                                        text = if (count > 999) "999+" else "$count$suffix",
+                                                        text = if (count > 999) "999+" else "$count",
                                                         style = MaterialTheme.typography.labelMedium,
                                                         maxLines = 1
                                                     )
@@ -762,8 +552,7 @@ fun FloatingMediaPlayer(
                                                 modifier = Modifier.size(18.dp),
                                                 imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
                                                 contentDescription = stringResource(
-                                                    if (activeStationDetails != null) R.string.player_lineup_and_up_next
-                                                    else R.string.scanner_channel_up_next
+                                                    R.string.route_up_next
                                                 )
                                             )
                                         }
@@ -822,24 +611,6 @@ fun FloatingMediaPlayer(
         }
     }
 }
-
-/**
- * The playing playlist, for naming one that isn't on the Scanner: watches that one row instead of
- * every list, and passes on only what the player shows, so writes to the list's item count or resume
- * point (one per episode played) don't recompose the player.  Null when [listId] is null or the list
- * is deleted.
- */
-fun observePlayingPlaylist(db: AppDatabase, listId: Int?): Flow<ListModel?> =
-    if (listId == null) {
-        flowOf(null)
-    } else {
-        db.lists().get(listId)
-            .map { list ->
-                list?.takeIf { it.deletedAt == null }
-                    ?.copy(itemCount = 0, imageUrls = null, resumeEpisodeId = null, updatedAt = 0L)
-            }
-            .distinctUntilChanged()
-    }
 
 @Composable
 fun FloatingMediaPlayerSpacer(

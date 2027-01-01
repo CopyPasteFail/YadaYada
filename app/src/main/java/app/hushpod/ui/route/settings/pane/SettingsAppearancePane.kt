@@ -187,11 +187,9 @@ fun SettingsAppearancePane(
     val blurBackground by appearance.playerBlurBackground.collectAsState(false)
     val blurSheets by appearance.playerBlurSheets.collectAsState(true)
     val blurAvailable = rememberCrossWindowBlurEnabled()
-    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(true)
-    val defaultBottomBarRaw = if (scannerEnabled) "HOME,SCANNER,DISCOVER,LIBRARY" else "HOME,DISCOVER,LIBRARY"
+    val defaultBottomBarRaw = "HOME,DISCOVER,LIBRARY"
     val bottomBarRaw by appearance.bottomBarItemsRaw.collectAsState(defaultBottomBarRaw)
     val enabledNavItems = NavBarItems.parseList(bottomBarRaw)
-        .filter { scannerEnabled || it != NavBarItems.SCANNER }
     val episodeListDefaults by appearance.episodeListDefaults.collectAsState(
         app.hushpod.EpisodeListDefaults()
     )
@@ -438,7 +436,6 @@ fun SettingsAppearancePane(
 
                     bottomNavigationGroup(
                         enabledItems = enabledNavItems,
-                        scannerEnabled = scannerEnabled,
                         onChange = { items ->
                             scope.launch { appearance.setBottomBarItemsRaw(NavBarItems.serializeList(items)) }
                         }
@@ -977,7 +974,6 @@ private fun StartupScreenRow(position: SettingsGroupPosition) {
     val db = LocalDatabase.current
     val settingsRepo = LocalSettingsRepository.current
     val appearance = settingsRepo.appearance
-    val scannerEnabled by settingsRepo.scanner.scannerEnabled.collectAsState(true)
 
     val startupDest by appearance.startupDestination.collectAsState("HOME")
     val libraryVm = viewModel { app.hushpod.ui.vm.library.LibraryViewModel(db) }
@@ -987,7 +983,6 @@ private fun StartupScreenRow(position: SettingsGroupPosition) {
 
     val destinations = buildList {
         NavBarItems.entries
-            .filter { scannerEnabled || it != NavBarItems.SCANNER }
             .forEach { add(it.name to it.displayTitle) }
         for (i in 0 until systemLists.itemCount) {
             systemLists[i]?.let { l -> add("LIST:${l.id}" to "Playlist: ${l.name}") }
@@ -1218,12 +1213,10 @@ private fun SeasonOrderRow(position: SettingsGroupPosition) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun androidx.compose.foundation.lazy.LazyListScope.bottomNavigationGroup(
     enabledItems: List<NavBarItems>,
-    scannerEnabled: Boolean,
     onChange: (List<NavBarItems>) -> Unit
 ) {
-    // Shown tabs first (in bar order), then the hidden ones (hiding Scanner when Scanner is turned off).
     val ordered = enabledItems + NavBarItems.entries.filter {
-        it !in enabledItems && (scannerEnabled || it != NavBarItems.SCANNER)
+        it !in enabledItems
     }
     settingsGroup(
         header = "Bottom navigation bar",

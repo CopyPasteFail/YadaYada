@@ -34,12 +34,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
-import androidx.compose.runtime.collectAsState
-import app.hushpod.ui.helper.LocalDatabase
-import app.hushpod.ui.helper.LocalSettingsRepository
-import app.hushpod.ui.scanner.NewStationWizardSheet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -178,12 +173,8 @@ fun FolderBottomSheet(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val db = LocalDatabase.current
-    val settingsRepository = LocalSettingsRepository.current
-    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
     var showRenameDialog by remember { mutableStateOf(false) }
     var showAddPodcastsDialog by remember { mutableStateOf(false) }
-    var showMakeStationWizard by remember { mutableStateOf(false) }
     var isEditing by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -209,11 +200,6 @@ fun FolderBottomSheet(
                 if (folderSubscriptions.isNotEmpty()) {
                     TextButton(onClick = { isEditing = !isEditing }) {
                         Text(if (isEditing) "Done" else "Edit")
-                    }
-                }
-                if (scannerEnabled && folderSubscriptions.isNotEmpty()) {
-                    IconButton(onClick = { showMakeStationWizard = true }) {
-                        Icon(Icons.Rounded.Radio, contentDescription = "Make station")
                     }
                 }
                 IconButton(onClick = { showAddPodcastsDialog = true }) {
@@ -258,7 +244,9 @@ fun FolderBottomSheet(
                 }
                 LazyColumn(
                     state = editListState,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
                     contentPadding = PaddingValues(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -352,7 +340,9 @@ fun FolderBottomSheet(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
                     contentPadding = PaddingValues(vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -451,27 +441,6 @@ fun FolderBottomSheet(
             confirmButton = {
                 TextButton(onClick = { showAddPodcastsDialog = false }) { Text("Done") }
             }
-        )
-    }
-
-    if (showMakeStationWizard) {
-        NewStationWizardSheet(
-            db = db,
-            settingsRepository = settingsRepository,
-            initialFolder = folder,
-            onStationCreated = { created, _ ->
-                showMakeStationWizard = false
-                android.widget.Toast.makeText(
-                    context,
-                    if (created.sourceFolderId == folder.id) {
-                        "Created station “${created.name}” linked to ${folder.name}"
-                    } else {
-                        "Created station “${created.name}”"
-                    },
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
-            },
-            onDismiss = { showMakeStationWizard = false }
         )
     }
 }

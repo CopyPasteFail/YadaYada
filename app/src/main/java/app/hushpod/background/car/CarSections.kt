@@ -54,7 +54,7 @@ object CarSections {
 
     /**
      * The Up Next list as the Up Next tile would play it. While Up Next plays, its loaded episode is
-     * "Now playing", followed by the saved queue. While a station or playlist plays (or nothing is loaded),
+     * "Now playing", followed by the saved queue. While a playlist plays (or nothing is loaded),
      * the player's episode isn't Up Next's: the list starts with the Up Next episode that was in progress
      * ([lastUpNextEpisodeId], null when finished or unknown), then the saved queue.
      */

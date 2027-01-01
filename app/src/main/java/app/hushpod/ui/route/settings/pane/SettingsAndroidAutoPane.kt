@@ -58,7 +58,6 @@ fun SettingsAndroidAutoPane(
     val tabOrder by settings.car.tabOrder.collectAsState(CarTabKeys.DEFAULT)
     val hidePlayed by settings.car.hidePlayedInPodcasts.collectAsState(false)
     val skipButtonMode by settings.car.skipButtonMode.collectAsState(CarSkipButtonMode.EPISODE)
-    val scannerEnabled by settings.scanner.scannerEnabled.collectAsState(true)
     val tabsHeader = stringResource(R.string.settings_car_tabs_header)
     val tabsDescription = stringResource(R.string.settings_car_tabs_description)
     val podcastsHeader = stringResource(R.string.car_tab_podcasts)
@@ -87,7 +86,7 @@ fun SettingsAndroidAutoPane(
             ) {
                 tabOrder.forEachIndexed { index, key ->
                     row(key = key) { pos ->
-                        val (label, icon) = carTabLabelAndIcon(key, scannerEnabled)
+                        val (label, icon) = carTabLabelAndIcon(key)
                         fun move(by: Int) {
                             val mutable = tabOrder.toMutableList()
                             mutable.add(index + by, mutable.removeAt(index))
@@ -171,14 +170,9 @@ fun SettingsAndroidAutoPane(
     }
 }
 
-/** A car tab's name and icon, as the car shows it ([CarTabKeys.PRIMARY] is Up Next when stations are off). */
 @Composable
-private fun carTabLabelAndIcon(key: String, scannerEnabled: Boolean): Pair<String, Int> = when (key) {
-    CarTabKeys.PRIMARY -> if (scannerEnabled) {
-        stringResource(R.string.car_tab_stations) to R.drawable.ic_car_stations
-    } else {
-        stringResource(R.string.route_up_next) to R.drawable.ic_car_up_next
-    }
+private fun carTabLabelAndIcon(key: String): Pair<String, Int> = when (key) {
+    CarTabKeys.PRIMARY -> stringResource(R.string.route_up_next) to R.drawable.ic_car_up_next
     CarTabKeys.NEW -> stringResource(R.string.car_tab_new) to R.drawable.ic_car_new
     CarTabKeys.PODCASTS -> stringResource(R.string.car_tab_podcasts) to R.drawable.ic_car_podcasts
     else -> stringResource(R.string.car_tab_downloads) to R.drawable.ic_car_downloads

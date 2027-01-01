@@ -713,7 +713,7 @@ internal fun OobeContentFilterStep(
                 label = { it.labelRes }
             )
             if (config.preset == null) {
-                Text(stringResource(R.string.station_editor_preset_custom), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.profile_custom), style = MaterialTheme.typography.bodySmall)
             }
             if (config.preset == OobeFilterPreset.OFF && hasOwnWords) {
                 Text(
@@ -748,7 +748,7 @@ internal fun OobeContentFilterStep(
 
         // Keep the switches reachable while someone turns off profanity to use another filter.
         if (config.preset != OobeFilterPreset.OFF || expanded) {
-            val state = stringResource(if (expanded) R.string.scanner_a11y_expanded else R.string.scanner_a11y_collapsed)
+            val state = stringResource(if (expanded) R.string.playback_a11y_expanded else R.string.playback_a11y_collapsed)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -775,7 +775,7 @@ internal fun OobeContentFilterStep(
 }
 
 @Composable
-private fun WordFilterDetails(filters: FilterSettings, onChange: (FilterSettings) -> Unit) {
+internal fun WordFilterDetails(filters: FilterSettings, onChange: (FilterSettings) -> Unit) {
     var showProfanityWords by rememberSaveable { mutableStateOf(false) }
     val firstGroup = remember { BringIntoViewRequester() }
     LaunchedEffect(Unit) { firstGroup.bringIntoView() }
@@ -1101,170 +1101,3 @@ internal fun OobePodcastAndPermissionsStep(
         }
     }
 }
-
-@Composable
-internal fun OobeScannerStep(
-    scannerEnabled: Boolean,
-    onScannerEnabledChange: (Boolean) -> Unit,
-    selectedTemplateIds: Set<String>,
-    pickedShowTitles: List<String> = emptyList(),
-    onToggleTemplate: (String) -> Unit
-) {
-    val db = app.hushpod.ui.helper.LocalDatabase.current
-    val existingSubCount by androidx.compose.runtime.produceState(initialValue = 0, db) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { db.podcastSubscriptions().allSortedByLastUpdate().size }.getOrDefault(0)
-        }
-    }
-    val totalShowsReady = existingSubCount + pickedShowTitles.size
-    val templates = app.hushpod.scanner.StationSelectionEngine.STARTER_TEMPLATES
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(MaterialShapes.Cookie12Sided.toShape())
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.oobeHeading()
-                )
-                Text(
-                    text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-                ),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(role = androidx.compose.ui.semantics.Role.Switch) {
-                        onScannerEnabledChange(!scannerEnabled)
-                    }
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        imageVector = androidx.compose.material.icons.Icons.Rounded.GraphicEq,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_enable_title),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_enable_body),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = scannerEnabled,
-                        onCheckedChange = null
-                    )
-                }
-            }
-        }
-
-        if (scannerEnabled) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = androidx.compose.ui.res.stringResource(R.string.oobe_scanner_starters_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    val readinessLine = if (totalShowsReady > 0) {
-                        "$totalShowsReady ${if (totalShowsReady == 1) "show" else "shows"} ready for your stations"
-                    } else {
-                        "Pick shows later or start with dynamic all-shows stations"
-                    }
-                    Text(
-                        text = readinessLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            itemsIndexed(templates, key = { _, t -> t.id }) { index, tmpl ->
-                val checked = tmpl.id in selectedTemplateIds
-                val isDark = androidx.compose.foundation.isSystemInDarkTheme()
-                val palette = remember(tmpl.accentColor, isDark) {
-                    app.hushpod.scanner.ScannerPalette.derive(tmpl.accentColor, isDark = isDark)
-                }
-                val iconVec = remember(tmpl.iconId) {
-                    app.hushpod.ui.scanner.ScannerIcons.resolve(tmpl.iconId)
-                }
-                val supportText = if (tmpl.id == "family_carpool" && pickedShowTitles.isNotEmpty()) {
-                    "${tmpl.subtitle} · Includes ${pickedShowTitles.take(3).joinToString(", ")}"
-                } else {
-                    tmpl.subtitle
-                }
-                SegmentedListItem(
-                    selected = checked,
-                    onClick = { onToggleTemplate(tmpl.id) },
-                    shapes = ListItemDefaults.segmentedShapes(index = index, count = templates.size),
-                    leadingContent = {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(palette.container, RoundedCornerShape(12.dp)),
-                            contentAlignment = androidx.compose.ui.Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = iconVec,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    },
-                    content = {
-                        Text(tmpl.name, style = MaterialTheme.typography.titleSmall)
-                    },
-                    supportingContent = {
-                        Text(supportText, style = MaterialTheme.typography.bodySmall)
-                    },
-                    trailingContent = {
-                        Checkbox(
-                            checked = checked,
-                            onCheckedChange = null
-                        )
-                    }
-                )
-            }
-        }
-    }
-}
-

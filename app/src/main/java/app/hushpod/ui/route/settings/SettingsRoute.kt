@@ -53,7 +53,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hushpod.BuildConfig
 import app.hushpod.KOFI_LINK
 import app.hushpod.R
-import app.hushpod.ui.scanner.labelRes
 import app.hushpod.ui.component.common.BackButton
 import app.hushpod.ui.component.common.ExperimentalBadge
 import app.hushpod.ui.component.settings.SettingsListItem
@@ -68,7 +67,6 @@ import app.hushpod.ui.route.settings.pane.SettingsDownloadsAndStorageKey
 import app.hushpod.ui.route.settings.pane.SettingsHushCastKey
 import app.hushpod.ui.route.settings.pane.SettingsPlaybackKey
 import app.hushpod.ui.route.settings.pane.SettingsPrivacyKey
-import app.hushpod.ui.route.settings.pane.SettingsScannerKey
 import app.hushpod.ui.route.settings.pane.SettingsSynchronizationKey
 import app.hushpod.ui.vm.RoamingWarningDialogState
 import app.hushpod.ui.vm.SettingsViewModel
@@ -177,44 +175,6 @@ fun SettingsRoute(
                         count = pos.count,
                         onClick = {
                             onPane(SettingsHushCastKey())
-                        }
-                    )
-                }
-                row { pos ->
-                    val scannerEnabled by settingsRepository.scanner.scannerEnabled.collectAsState(initial = true)
-                    val scannerLayout by settingsRepository.scanner.scannerLayout.collectAsState(initial = app.hushpod.ScannerLayout.THUMB_ARC)
-                    val stations by remember(db) { db.stations().observeActiveStations() }.collectAsState(initial = emptyList())
-                    val scannerDesc = if (scannerEnabled) {
-                        val stationPart = if (stations.isEmpty()) {
-                            stringResource(R.string.scanner_settings_summary_no_stations)
-                        } else {
-                            androidx.compose.ui.res.pluralStringResource(
-                                R.plurals.scanner_settings_summary_stations,
-                                stations.size,
-                                stations.size
-                            )
-                        }
-                        stringResource(
-                            R.string.scanner_settings_summary_on,
-                            stationPart,
-                            stringResource(scannerLayout.labelRes())
-                        )
-                    } else {
-                        stringResource(R.string.scanner_settings_summary_off)
-                    }
-                    SettingsListItem(
-                        icon = {
-                            Icon(
-                                Icons.Rounded.Radio,
-                                contentDescription = ""
-                            )
-                        },
-                        label = stringResource(R.string.route_scanner),
-                        description = scannerDesc,
-                        index = pos.index,
-                        count = pos.count,
-                        onClick = {
-                            onPane(SettingsScannerKey())
                         }
                     )
                 }

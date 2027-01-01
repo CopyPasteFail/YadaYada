@@ -35,7 +35,6 @@ class CarCommands(
     private val jumpToNextChapter: () -> Boolean,
     /** Asks the car to reload its lists (Up Next, New, Downloads). */
     private val onListsChanged: () -> Unit,
-    /** Whether the playing episode can be skipped: a station's, or a playlist's with one after it. */
     private val canSkipEpisode: () -> Boolean = { false },
     /** Skips the playing episode (PlaybackService.skipCurrentEpisode), which calls [onEpisodeSkipped]. */
     private val skipEpisode: () -> Unit = {},

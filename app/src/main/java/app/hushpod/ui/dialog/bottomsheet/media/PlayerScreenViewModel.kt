@@ -144,9 +144,9 @@ class PlayerScreenViewModel(application: Application) : AndroidViewModel(applica
     val muteSegmentsScoped: StateFlow<EpisodeScoped<List<MuteSegmentEntity>>> = kotlinx.coroutines.flow.combine(
         _episodeId,
         HushCastEngineBridge.resolvedAudioPolicyFlow
-    ) { id, policy -> id to policy }
+    ) { id, policy -> id to policy?.takeIf { it.episodeId == id } }
         .flatMapLatest { (id, policy) ->
-            if (id.isBlank()) {
+            if (id.isBlank() || policy?.wordMutingEnabled == false) {
                 flowOf(EpisodeScoped(id, emptyList()))
             } else {
                 val activeFilters = policy?.filterSettings
@@ -549,15 +549,6 @@ class PlayerScreenViewModel(application: Application) : AndroidViewModel(applica
                                 getApplication(), epId, file.absolutePath, actionMode
                             )
                         }
-                    val activeFilters = HushCastEngineBridge.resolvedAudioPolicyFlow.value?.filterSettings
-                        ?: app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(getApplication(), epId)
-                    // Same resolver as PlaybackService, so rules that follow the global mode do here too.
-                    val updated = autoMuteDb.dao().loadResolvedMuteWindows(
-                        sha,
-                        HushCastEngineBridge.defaultActionMode,
-                        activeFilterSettings = activeFilters
-                    )
-                    HushCastEngineBridge.autoMuteProcessor.updateWindows(updated)
                 }
             }
             RuleReevaluationWorker.enqueue(getApplication(), defaultActionMode = actionMode)
@@ -569,23 +560,8 @@ class PlayerScreenViewModel(application: Application) : AndroidViewModel(applica
     /** Turns mute segments on or off for this episode only (the word stays in the mute list). */
     fun setMuteSegmentsEnabled(segmentIds: List<Long>, enabled: Boolean) {
         if (segmentIds.isEmpty()) return
-        val epId = _episodeId.value
         viewModelScope.launch(Dispatchers.IO) {
             segmentIds.forEach { autoMuteDb.dao().setMuteSegmentEnabled(it, enabled) }
-            if (HushCastEngineBridge.currentEpisodeId == epId) {
-                val sha = autoMuteDb.dao().getStatus(epId)?.fileSha256
-                if (!sha.isNullOrBlank()) {
-                    val activeFilters = HushCastEngineBridge.resolvedAudioPolicyFlow.value?.filterSettings
-                        ?: app.hushpod.automute.engine.HushCastPrefs.effectiveFilterSettings(getApplication(), epId)
-                    // Same resolver as PlaybackService, so rules that follow the global mode do here too.
-                    val updated = autoMuteDb.dao().loadResolvedMuteWindows(
-                        sha,
-                        HushCastEngineBridge.defaultActionMode,
-                        activeFilterSettings = activeFilters
-                    )
-                    HushCastEngineBridge.autoMuteProcessor.updateWindows(updated)
-                }
-            }
         }
     }
 

@@ -20,7 +20,6 @@ import app.hushpod.background.ActivePlaybackSource
 /** Media ids of the car's browse tree. */
 object CarIds {
     const val ROOT = "root"
-    const val TAB_STATIONS = "tab:stations"
     const val TAB_UP_NEXT = "tab:up_next"
     const val TAB_NEW = "tab:new_episodes"
     const val TAB_PODCASTS = "tab:subscriptions"
@@ -31,27 +30,19 @@ object CarIds {
     const val LEGACY_LOCAL = "tab:locally_available"
 
     const val CHANNEL_UP_NEXT = "channel:up_next"
-    const val STATION_PREFIX = "station:"
     const val LIST_PREFIX = "list:"
     const val PODCAST_PREFIX = "podcast:"
     const val EPISODE_PREFIX = "episode:"
 
-    /** Joins a station or playlist id and an episode id in the rows of that station's or playlist's list. */
     const val CHANNEL_EPISODE_SEPARATOR = "/episode:"
 
-    fun station(id: String) = STATION_PREFIX + id
     fun playlist(id: Int) = "$LIST_PREFIX$id"
     fun podcast(origin: String) = PODCAST_PREFIX + origin
     fun episode(id: String) = EPISODE_PREFIX + id
 
-    /**
-     * An episode row inside a station's or playlist's list, "station:<id>/episode:<id>" or
-     * "list:<id>/episode:<id>", so tapping it plays the episode within that station or playlist.
-     * [channelId] is the list's own id ([station] or [playlist]).
-     */
     fun channelEpisode(channelId: String, episodeId: String) = channelId + CHANNEL_EPISODE_SEPARATOR + episodeId
 
-    /** An episode media id, taken apart. [channelId] is set for a row inside a station or playlist. */
+    /** An episode media id, taken apart. [channelId] is set for a row inside a playlist. */
     data class EpisodeRef(val episodeId: String, val channelId: String?)
 
     /** The episode [mediaId] names ("episode:<id>" or a [channelEpisode] row), or null when it names something else. */
@@ -60,44 +51,32 @@ object CarIds {
             val id = mediaId.removePrefix(EPISODE_PREFIX)
             return if (id.isEmpty()) null else EpisodeRef(id, null)
         }
-        val isStation = mediaId.startsWith(STATION_PREFIX)
-        if (!isStation && !mediaId.startsWith(LIST_PREFIX)) return null
-        // Station ids are UUIDs and list ids numbers, so the first separator ends the channel id.
+        if (!mediaId.startsWith(LIST_PREFIX)) return null
         val sep = mediaId.indexOf(CHANNEL_EPISODE_SEPARATOR)
         if (sep < 0) return null
         val channelId = mediaId.substring(0, sep)
         val episodeId = mediaId.substring(sep + CHANNEL_EPISODE_SEPARATOR.length)
         if (episodeId.isEmpty()) return null
-        val validChannel = if (isStation) {
-            channelId.length > STATION_PREFIX.length
-        } else {
-            channelId.removePrefix(LIST_PREFIX).toIntOrNull() != null
-        }
+        val validChannel = channelId.removePrefix(LIST_PREFIX).toIntOrNull() != null
         return if (validChannel) EpisodeRef(episodeId, channelId) else null
     }
 
     /** The episode id in [mediaId] ("episode:<id>" or a [channelEpisode] row), or null. */
     fun episodeIdOf(mediaId: String): String? = parseEpisode(mediaId)?.episodeId
 
-    /** A station's or playlist's own list ("station:<id>", "list:<id>"), not one of its episode rows. */
     fun isChannelList(mediaId: String): Boolean = channelSource(mediaId) != null
 
-    /** The station or playlist whose list [mediaId] is ("station:<id>", "list:<id>"); null for anything else. */
     fun channelSource(mediaId: String): ActivePlaybackSource? {
         if (parseEpisode(mediaId) != null) return null
         return when {
-            mediaId.startsWith(STATION_PREFIX) ->
-                mediaId.removePrefix(STATION_PREFIX).takeIf { it.isNotBlank() }?.let { ActivePlaybackSource.Station(it) }
             mediaId.startsWith(LIST_PREFIX) ->
                 mediaId.removePrefix(LIST_PREFIX).toIntOrNull()?.let { ActivePlaybackSource.Playlist(it) }
             else -> null
         }
     }
 
-    /** The car list of [source]: the Up Next channel, or "station:<id>" / "list:<id>". */
     fun channel(source: ActivePlaybackSource): String = when (source) {
         is ActivePlaybackSource.UpNext -> CHANNEL_UP_NEXT
-        is ActivePlaybackSource.Station -> station(source.stationId)
         is ActivePlaybackSource.Playlist -> playlist(source.listId)
     }
 }
@@ -197,61 +176,23 @@ class CarMediaItems(private val context: Context) {
         .build()
 
     /** The tabs, in order, within the host's [limit]: Downloads goes first, then New. */
-    fun tabs(limit: Int = 4, scannerEnabled: Boolean = false, order: List<String> = CarTabKeys.DEFAULT): List<MediaItem> =
-        CarSections.tabsWithin(CarSections.orderTabs(allTabs(scannerEnabled), order) { tabKey(it.mediaId) }, limit) { it.mediaId }
+    fun tabs(limit: Int = 4, order: List<String> = CarTabKeys.DEFAULT): List<MediaItem> =
+        CarSections.tabsWithin(CarSections.orderTabs(allTabs(), order) { tabKey(it.mediaId) }, limit) { it.mediaId }
 
     private fun tabKey(mediaId: String): String = when (mediaId) {
-        CarIds.TAB_STATIONS, CarIds.TAB_UP_NEXT -> CarTabKeys.PRIMARY
+        CarIds.TAB_UP_NEXT -> CarTabKeys.PRIMARY
         CarIds.TAB_NEW -> CarTabKeys.NEW
         CarIds.TAB_PODCASTS -> CarTabKeys.PODCASTS
         CarIds.TAB_DOWNLOADS -> CarTabKeys.DOWNLOADS
         else -> mediaId
     }
 
-    private fun allTabs(scannerEnabled: Boolean): List<MediaItem> = listOf(
-        if (scannerEnabled) {
-            tab(CarIds.TAB_STATIONS, R.string.car_tab_stations, R.drawable.ic_car_stations, MediaMetadata.MEDIA_TYPE_FOLDER_RADIO_STATIONS)
-        } else {
-            tab(CarIds.TAB_UP_NEXT, R.string.route_up_next, R.drawable.ic_car_up_next, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-        },
+    private fun allTabs(): List<MediaItem> = listOf(
+            tab(CarIds.TAB_UP_NEXT, R.string.route_up_next, R.drawable.ic_car_up_next, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
         tab(CarIds.TAB_NEW, R.string.car_tab_new, R.drawable.ic_car_new, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
         tab(CarIds.TAB_PODCASTS, R.string.car_tab_podcasts, R.drawable.ic_car_podcasts, MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS),
         tab(CarIds.TAB_DOWNLOADS, R.string.car_tab_downloads, R.drawable.ic_car_downloads, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
     )
-
-    /** A playable channel tile inside the car's Stations tab (Up Next slot 0, a Station, or an enabled Playlist). */
-    fun stationChannel(
-        mediaId: String,
-        title: String,
-        subtitle: String,
-        artworkUri: Uri?,
-        groupTitle: String? = null
-    ): MediaItem = MediaItem.Builder()
-        .setMediaId(mediaId)
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(title)
-                .setDisplayTitle(title)
-                .setSubtitle(subtitle)
-                .apply {
-                    if (artworkUri != null) setArtworkUri(artworkUri)
-                    else setArtworkUri(resourceUri(R.drawable.ic_car_stations))
-                }
-                .setIsBrowsable(true)
-                .setIsPlayable(true)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION)
-                .setExtras(
-                    Bundle().apply {
-                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM)
-                        putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM)
-                        if (groupTitle != null) {
-                            putString(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_GROUP_TITLE, groupTitle)
-                        }
-                    }
-                )
-                .build()
-        )
-        .build()
 
     private fun tab(id: String, title: Int, @DrawableRes icon: Int, type: Int): MediaItem = MediaItem.Builder()
         .setMediaId(id)
@@ -303,7 +244,7 @@ class CarMediaItems(private val context: Context) {
 
     /**
      * An episode row. It has no URI: tapping it sends [mediaId] ("episode:<id>", or a
-     * [CarIds.channelEpisode] row inside a station or playlist), which the session resolves (with the
+     * [CarIds.channelEpisode] row inside a playlist), which the session resolves (with the
      * saved position) in onSetMediaItems.
      * @param podcastName set in lists that mix podcasts (the podcast's display name), so the
      *   subtitle leads with it; null inside a podcast.

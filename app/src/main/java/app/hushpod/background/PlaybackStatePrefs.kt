@@ -13,10 +13,6 @@ sealed interface ActivePlaybackSource {
         override val raw: String = PlaybackStatePrefs.SOURCE_UP_NEXT
     }
 
-    data class Station(val stationId: String) : ActivePlaybackSource {
-        override val raw: String = "${PlaybackStatePrefs.PREFIX_STATION}$stationId"
-    }
-
     data class Playlist(val listId: Int) : ActivePlaybackSource {
         override val raw: String = "${PlaybackStatePrefs.PREFIX_LIST}$listId"
     }
@@ -26,11 +22,8 @@ object PlaybackStatePrefs {
     private const val PREFS_NAME = "hushcast_playback_state"
     private const val KEY_LAST_PLAYING_EPISODE_ID = "last_playing_episode_id"
     private const val KEY_ACTIVE_SOURCE = "active_source"
-    private const val KEY_SCANNER_OFF_SOURCE = "scanner_off_source"
-    private const val KEY_SCANNER_OFF_WAS_PLAYING = "scanner_off_was_playing"
 
     const val SOURCE_UP_NEXT = "upnext"
-    const val PREFIX_STATION = "station:"
     const val PREFIX_LIST = "list:"
 
     private val _activeSourceFlow = MutableStateFlow(SOURCE_UP_NEXT)
@@ -42,10 +35,6 @@ object PlaybackStatePrefs {
     fun parseSource(raw: String?): ActivePlaybackSource {
         val trimmed = raw?.trim().orEmpty()
         return when {
-            trimmed.startsWith(PREFIX_STATION) -> {
-                val id = trimmed.removePrefix(PREFIX_STATION).trim()
-                if (id.isNotEmpty()) ActivePlaybackSource.Station(id) else ActivePlaybackSource.UpNext
-            }
             trimmed.startsWith(PREFIX_LIST) -> {
                 val id = trimmed.removePrefix(PREFIX_LIST).trim().toIntOrNull()
                 if (id != null) ActivePlaybackSource.Playlist(id) else ActivePlaybackSource.UpNext
@@ -54,7 +43,6 @@ object PlaybackStatePrefs {
         }
     }
 
-    fun stationSource(stationId: String): String = "$PREFIX_STATION$stationId"
     fun listSource(listId: Int): String = "$PREFIX_LIST$listId"
 
     fun isUpNextActive(context: Context): Boolean =
@@ -85,37 +73,6 @@ object PlaybackStatePrefs {
             .edit()
             .putString(KEY_ACTIVE_SOURCE, normalized)
             .apply()
-    }
-
-    /**
-     * The station/playlist that was on when the Scanner was last turned off (null when it was Up Next), and
-     * whether it was playing, so "Undo" can tune back to it exactly. Written on every turn-off so an older
-     * station never comes back.
-     */
-    fun saveScannerOffSource(context: Context, sourceRaw: String?, wasPlaying: Boolean = false) {
-        context.applicationContext
-            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit {
-                if (sourceRaw.isNullOrBlank()) {
-                    remove(KEY_SCANNER_OFF_SOURCE)
-                    remove(KEY_SCANNER_OFF_WAS_PLAYING)
-                } else {
-                    putString(KEY_SCANNER_OFF_SOURCE, sourceRaw)
-                    putBoolean(KEY_SCANNER_OFF_WAS_PLAYING, wasPlaying)
-                }
-            }
-    }
-
-    /** Returns and forgets what [saveScannerOffSource] saved: the source and whether it was playing. */
-    fun takeScannerOffSource(context: Context): Pair<String, Boolean>? {
-        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_SCANNER_OFF_SOURCE, null)
-        val wasPlaying = prefs.getBoolean(KEY_SCANNER_OFF_WAS_PLAYING, false)
-        prefs.edit {
-            remove(KEY_SCANNER_OFF_SOURCE)
-            remove(KEY_SCANNER_OFF_WAS_PLAYING)
-        }
-        return raw?.let { it to wasPlaying }
     }
 
     fun saveLastPlayingEpisodeId(context: Context, episodeId: String?) {

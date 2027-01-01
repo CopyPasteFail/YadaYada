@@ -184,7 +184,7 @@ fun SettingsDownloadsAndStoragePane(
                             )
                         },
                         label = "Auto-download queued episodes",
-                        description = "Download episodes when you add them to Up Next, and the playing and next episode on a station or playlist",
+                        description = "Download episodes added to Up Next and the current and next episodes of a playlist",
 
                         index = pos.index,
                         count = pos.count

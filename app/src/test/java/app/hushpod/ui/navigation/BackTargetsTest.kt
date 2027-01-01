@@ -10,8 +10,7 @@ class BackTargetsTest {
     @Test
     fun `parses the saved startup destination`() {
         assertEquals(Home, parseStartupDestination("HOME"))
-        assertEquals(Scanner, parseStartupDestination("SCANNER", scannerEnabled = true))
-        assertEquals(Home, parseStartupDestination("SCANNER", scannerEnabled = false))
+        assertEquals(Home, parseStartupDestination("SCANNER"))
         assertEquals(Discover, parseStartupDestination("DISCOVER"))
         assertEquals(Library, parseStartupDestination("LIBRARY"))
         assertEquals(NewEpisodes, parseStartupDestination("NEW_EPISODES"))
