@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -72,6 +73,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -103,7 +105,6 @@ import app.hushpod.automute.matcher.FilterSettings
 import app.hushpod.automute.matcher.ProfanityLevel
 import app.hushpod.R
 import app.hushpod.ui.component.FilteringQualitySelector
-import app.hushpod.ui.component.common.ConnectedSingleChoiceGroup
 import app.hushpod.ui.route.settings.pane.FilterWordsSheet
 import app.hushpod.ui.route.settings.pane.FilterWordsSheetKind
 
@@ -695,7 +696,6 @@ internal fun OobeContentFilterStep(
             }
         }
 
-        // Profanity level: on its own, full width, so four choices always fit.
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -719,22 +719,12 @@ internal fun OobeContentFilterStep(
                     Text(stringResource(R.string.oobe_filter_see_muted))
                 }
             }
-            ConnectedSingleChoiceGroup(
-                options = listOf(
-                    ProfanityLevel.OFF,
-                    ProfanityLevel.LIGHT,
-                    ProfanityLevel.STANDARD,
-                    ProfanityLevel.STRICT
-                ),
+            FilterChoices(
+                options = ProfanityLevel.entries,
                 selected = config.profanity,
-                onSelect = { level -> onConfigChange(config.copy(profanity = level)) }
-            ) { level ->
-                Text(
-                    text = stringResource(levelLabel(level)),
-                    maxLines = 1,
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
+                onSelect = { level -> onConfigChange(config.copy(profanity = level)) },
+                label = ::levelLabel
+            )
             Text(
                 text = stringResource(levelDescription(config.profanity)),
                 style = MaterialTheme.typography.bodySmall,
@@ -773,17 +763,12 @@ internal fun OobeContentFilterStep(
             )
             val options = OobeFilterPresets.muteStyleOptionsFor(config.muteStyle)
             val selectedOption = options.first { it.mode == config.muteStyle }
-            ConnectedSingleChoiceGroup(
+            FilterChoices(
                 options = options,
                 selected = selectedOption,
-                onSelect = { opt -> onConfigChange(config.copy(muteStyle = opt.mode)) }
-            ) { opt ->
-                Text(
-                    text = stringResource(opt.labelRes),
-                    maxLines = 1,
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+                onSelect = { opt -> onConfigChange(config.copy(muteStyle = opt.mode)) },
+                label = { it.labelRes }
+            )
             Text(
                 text = stringResource(selectedOption.descriptionRes),
                 style = MaterialTheme.typography.bodySmall,
@@ -802,6 +787,30 @@ internal fun OobeContentFilterStep(
             ),
             onDismiss = { showProfanityWords = false }
         )
+    }
+}
+
+@Composable
+private fun <T> FilterChoices(
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: (T) -> Int
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        options.forEach { option ->
+            ToggleButton(
+                checked = option == selected,
+                onCheckedChange = { if (it) onSelect(option) },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier.semantics { role = Role.RadioButton }
+            ) {
+                Text(stringResource(label(option)))
+            }
+        }
     }
 }
 

@@ -90,7 +90,7 @@
     <string name="oobe_filter_religious">Exclamations religieuses</string>
     <string name="oobe_filter_religious_body">Couper des expressions comme « oh my God », jamais « God » seul</string>
     <string name="oobe_filter_ads">Passer sponsors et publicités</string>
-    <string name="oobe_filter_ads_body">Passer automatiquement les publicités lues par l\'animateur</string>
+    <string name="oobe_filter_ads_body">Passer les publicités détectées à la lecture sans modifier le fichier.</string>
     <string name="oobe_mute_style_title">Quand un mot est coupé</string>
     <string name="oobe_mute_silence">Silence</string>
     <string name="oobe_mute_silence_body">Couper le mot proprement</string>
