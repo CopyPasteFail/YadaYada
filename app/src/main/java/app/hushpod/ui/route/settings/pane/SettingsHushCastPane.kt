@@ -105,7 +105,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hushpod.R
-import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.BleepStyle
 import app.hushpod.automute.dsp.MuteActionMode
@@ -136,6 +135,7 @@ import app.hushpod.ui.component.settings.SettingsListItem
 import app.hushpod.ui.component.settings.SettingsSwitchListItem
 import app.hushpod.ui.component.settings.settingsGroup
 import app.hushpod.ui.helper.LocalSettingsRepository
+import app.hushpod.ui.hushcast.AdConfidenceChoices
 import app.hushpod.ui.hushcast.AdPolicyChoices
 import app.hushpod.ui.hushcast.HushCastLabels
 import app.hushpod.ui.route.settings.SettingsPaneKey
@@ -728,31 +728,12 @@ fun SettingsHushCastPane(
                             row { pos ->
                                 SettingsGroupSurface(position = pos) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        val scopes = listOf(
-                                            AdAutoSkipScope.HIGH_CONFIDENCE_ONLY to "High (80%+)",
-                                            AdAutoSkipScope.MODERATE_AND_HIGH to "Balanced",
-                                            AdAutoSkipScope.ALL_DETECTED to "All ads"
-                                        )
-                                        app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
-                                            options = scopes,
-                                            selected = scopes.firstOrNull { it.first == selectedAutoSkipScope } ?: scopes.first(),
-                                            onSelect = { (scopeVal, _) ->
-                                                HushCastEngineBridge.autoSkipScope = scopeVal
-                                                scope.launch { settingsRepository.hushCast.setAdAutoSkipScope(scopeVal) }
-                                            },
-                                            enabled = skippingOn
-                                        ) { (_, label) ->
-                                            Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                        AdConfidenceChoices(selectedAutoSkipScope) { choice ->
+                                            HushCastEngineBridge.autoSkipScope = choice
+                                            scope.launch { settingsRepository.hushCast.setAdAutoSkipScope(choice) }
                                         }
                                         Text(
-                                            text = when (selectedAutoSkipScope) {
-                                                AdAutoSkipScope.HIGH_CONFIDENCE_ONLY ->
-                                                    "Only skip high-confidence sponsor reads (80%+). Suggested ads show a Skip button."
-                                                AdAutoSkipScope.MODERATE_AND_HIGH ->
-                                                    "Skip likely and high-confidence ads (65%+)."
-                                                AdAutoSkipScope.ALL_DETECTED ->
-                                                    "Skip all detected ads, including suggested ads."
-                                            },
+                                            text = stringResource(R.string.confidence_hint),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )

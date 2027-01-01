@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.hushpod.R
+import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
 
 @StringRes
@@ -44,6 +45,20 @@ internal fun AdPolicyChoices(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+@Composable
+internal fun AdConfidenceChoices(
+    selected: AdAutoSkipScope,
+    onSelect: (AdAutoSkipScope) -> Unit,
+) {
+    FilterChoices(AdAutoSkipScope.entries, selected, onSelect) {
+        when (it) {
+            AdAutoSkipScope.HIGH_CONFIDENCE_ONLY -> R.string.confidence_high
+            AdAutoSkipScope.MODERATE_AND_HIGH -> R.string.confidence_likely
+            AdAutoSkipScope.ALL_DETECTED -> R.string.confidence_all
+        }
+    }
 }
 
 @Composable

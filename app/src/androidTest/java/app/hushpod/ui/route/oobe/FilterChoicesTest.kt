@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -21,9 +22,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import app.hushpod.R
+import app.hushpod.automute.dsp.AdAutoSkipScope
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.matcher.ProfanityLevel
+import app.hushpod.ui.hushcast.AdConfidenceChoices
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -115,6 +118,21 @@ class FilterChoicesTest {
         node(R.string.oobe_own_words).assertExists()
         tap(R.string.oobe_mute_duck)
         compose.runOnIdle { assertEquals(MuteActionMode.VOLUME_DUCK, config.muteStyle) }
+    }
+
+    @Test
+    fun confidenceShowsAllThresholdsAndPreservesTheMiddleOption() {
+        var current by mutableStateOf(AdAutoSkipScope.MODERATE_AND_HIGH)
+        compose.setContent {
+            Box(Modifier.requiredWidth(320.dp)) {
+                AdConfidenceChoices(current) { current = it }
+            }
+        }
+        node(R.string.confidence_likely).assertIsOn()
+        node(R.string.confidence_high).performClick()
+        node(R.string.confidence_high).assertIsOn()
+        node(R.string.confidence_all).performClick()
+        node(R.string.confidence_all).assertIsOn()
     }
 
     @Test

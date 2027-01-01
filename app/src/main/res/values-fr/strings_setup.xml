@@ -108,15 +108,10 @@
     <string name="oobe_mute_custom">Votre son</string>
     <string name="oobe_mute_custom_body">Jouer le son choisi dans les paramètres</string>
     <string name="oobe_shows_title">Ajoutez vos podcasts</string>
-    <string name="oobe_shows_body">Importez vos podcasts depuis une autre app, ou choisissez-en quelques-uns pour commencer.</string>
-    <string name="oobe_import_opml">Importer depuis une autre app (fichier OPML)</string>
+    <string name="oobe_shows_body">Ces podcasts seront ajoutés à la fin. Touchez pour retirer.</string>
+    <string name="oobe_import_opml">Importer OPML</string>
     <string name="oobe_starter_title">Podcasts pour commencer</string>
-    <string name="oobe_category_news">Actualités</string>
-    <string name="oobe_category_science">Sciences</string>
-    <string name="oobe_category_ideas">Idées</string>
-    <string name="oobe_category_design">Design</string>
-    <string name="oobe_category_economics">Économie</string>
-    <string name="oobe_shows_add_failed">Certains podcasts n\'ont pas pu être ajoutés. Vous pourrez les ajouter plus tard depuis Recherche.</string>
+    <string name="oobe_shows_add_failed">Certains podcasts n’ont pas été ajoutés et restent sélectionnés. Réessayez ou passez cette étape.</string>
     <string name="oobe_permissions_title">Notifications et batterie</string>
     <string name="oobe_notifications_title">Nouveaux épisodes et filtrage</string>
     <string name="oobe_notifications_body">Recevez une notification quand de nouveaux épisodes arrivent ou ont fini d\'être filtrés.</string>
@@ -162,4 +157,16 @@
     <string name="oobe_models_skip_button">Ignorer pour le moment</string>
     <string name="oobe_models_skip_hint">Vous pourrez télécharger l\'IA locale ou connecter un serveur cloud ou ordinateur à tout moment dans les Paramètres.</string>
 
+    <string name="confidence_high">Élevée (80 %+)</string>
+    <string name="confidence_likely">Probable (65 %+)</string>
+    <string name="confidence_all">Toutes les pubs détectées</string>
+    <string name="confidence_all_shows">Seuil de saut automatique · Tous les podcasts</string>
+    <string name="confidence_hint">Un seuil plus bas saute plus de pubs, mais peut aussi couper des dialogues.</string>
+    <string name="shows_search">Rechercher un podcast</string>
+    <string name="shows_popular">Populaires</string>
+    <string name="shows_selected">Sélection (%1$d)</string>
+    <string name="shows_load_error">Impossible de charger Apple Podcasts.</string>
+    <string name="shows_more">Tout voir</string>
+    <string name="shows_categories">Catégories</string>
+    <string name="shows_query_hint">Recherchez le nom d’un podcast ou d’un éditeur.</string>
 </resources>

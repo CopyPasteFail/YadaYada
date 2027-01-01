@@ -1,66 +1,55 @@
 package app.hushpod.ui.route.oobe
 
-import androidx.annotation.StringRes
-import app.hushpod.R
+import android.os.Parcelable
+import app.hushpod.api.model.PodcastPreviewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.parcelize.Parcelize
 
-data class StarterShow(
+/** Search provides a feed URL. Chart entries need one lookup, only if selected. */
+@Parcelize
+internal data class SetupShow(
     val id: String,
     val title: String,
     val author: String,
-    @param:StringRes val categoryRes: Int,
-    val feedUrl: String
-)
+    val feedUrl: String?,
+    val artwork: String = "",
+    val country: String = "",
+) : Parcelable
 
-/**
- * Starter podcasts for the wizard's last step, so new users can subscribe with one tap.
- * Chosen for a clean-listening audience: broad, well-known shows whose feeds mark almost no
- * episodes explicit (checked Nov 2026: NPR News Now 0, Short Wave 0 of 1,596, TED Radio Hour
- * 0 of 300, 99% Invisible 2 of 844, Planet Money 8 of 355).
- */
-object OobeStarterShows {
-    val catalog: List<StarterShow> = listOf(
-        StarterShow(
-            id = "npr_news_now",
-            title = "NPR News Now",
-            author = "NPR",
-            categoryRes = R.string.oobe_category_news,
-            feedUrl = "https://feeds.npr.org/500005/podcast.xml"
-        ),
-        StarterShow(
-            id = "short_wave",
-            title = "Short Wave",
-            author = "NPR",
-            categoryRes = R.string.oobe_category_science,
-            feedUrl = "https://feeds.npr.org/510351/podcast.xml"
-        ),
-        StarterShow(
-            id = "ted_radio_hour",
-            title = "TED Radio Hour",
-            author = "NPR",
-            categoryRes = R.string.oobe_category_ideas,
-            feedUrl = "https://feeds.npr.org/510298/podcast.xml"
-        ),
-        StarterShow(
-            id = "99_percent_invisible",
-            title = "99% Invisible",
-            author = "Roman Mars",
-            categoryRes = R.string.oobe_category_design,
-            feedUrl = "https://feeds.simplecast.com/BqbsxVfO"
-        ),
-        StarterShow(
-            id = "planet_money",
-            title = "Planet Money",
-            author = "NPR",
-            categoryRes = R.string.oobe_category_economics,
-            feedUrl = "https://feeds.npr.org/510289/podcast.xml"
-        )
-    )
-
-    fun toggleSelection(selectedIds: Set<String>, showId: String): Set<String> =
-        if (showId in selectedIds) selectedIds - showId else selectedIds + showId
-
-    fun selectedShows(
-        selectedIds: Set<String>,
-        shows: List<StarterShow> = catalog
-    ): List<StarterShow> = shows.filter { it.id in selectedIds }
+internal fun PodcastPreviewModel.setupShow(country: String): SetupShow? {
+    val id = appleId ?: return null
+    if (!fetchUrl.startsWith("https://") && fetchUrl != "itunes-lookup:$id") return null
+    return SetupShow(id, title, author, fetchUrl.takeIf { it.startsWith("https://") }, imageUrl, country)
 }
+
+internal fun List<SetupShow>.toggle(show: SetupShow): List<SetupShow> =
+    if (any { it.id == show.id }) filterNot { it.id == show.id } else this + show
+
+internal suspend fun addSelectedShows(
+    selected: List<SetupShow>,
+    lookup: suspend (String, String) -> String,
+    subscribe: suspend (String) -> Unit,
+): List<SetupShow> {
+    val failed = mutableListOf<SetupShow>()
+    for (show in selected) {
+        try {
+            val url = show.feedUrl ?: lookup(show.id, show.country)
+            require(url.startsWith("https://"))
+            subscribe(url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed.add(show)
+        }
+    }
+    return failed
+}
+
+internal val starterShows =
+    listOf(
+        SetupShow("121493675", "NPR News Now", "NPR", "https://feeds.npr.org/500005/podcast.xml"),
+        SetupShow("1482575855", "Short Wave", "NPR", "https://feeds.npr.org/510351/podcast.xml"),
+        SetupShow("523121474", "TED Radio Hour", "NPR", "https://feeds.npr.org/510298/podcast.xml"),
+        SetupShow("394775318", "99% Invisible", "Roman Mars", "https://feeds.simplecast.com/BqbsxVfO"),
+        SetupShow("290783428", "Planet Money", "NPR", "https://feeds.npr.org/510289/podcast.xml"),
+    )

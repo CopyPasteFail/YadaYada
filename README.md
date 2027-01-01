@@ -7,7 +7,7 @@ An Android podcast player that finds ads in downloaded episodes and skips them d
 ## Try it
 
 1. Choose on-device processing and download the models over Wi-Fi.
-2. Import an OPML subscription list or add an HTTPS feed. OPML does not transfer playback history.
+2. In **Add your shows**, search by name, browse the charts or import OPML. Tap a cover to select it. Tap **Selected** to review your picks before finishing. Change the chart region using the country code. OPML does not transfer playback history.
 3. Download an episode. Auto-skip jumps past detected ads. Manual skip shows a skip button instead. Use Undo if the player skips something you want to hear.
 4. Tap the shield in the full player to change filters while you listen. Choose Original audio, Ads only, Balanced, Family-friendly or Custom. Apply it to this episode, keep it across shows until you change it, or save it for this podcast. Playback speed stays the same.
 
@@ -15,7 +15,7 @@ For a checked download, switching profiles uses the existing timestamps. If you 
 
 ## Privacy
 
-The app contacts publishers for feeds, transcripts, artwork and audio, and model hosts for model downloads. Search and optional sync contact their respective providers. Only pair your own computer on a trusted network. Offloading sends episode URLs and metadata to it, and those URLs may grant access to private content. Keep sensitive feeds on the phone. Inspect OPML before sharing it.
+The app contacts publishers for feeds, transcripts, artwork and audio, and model hosts for model downloads. Setup uses Apple Podcasts for regional charts, search terms and feed lookups. Disabling Apple Podcasts in Privacy turns off these directory requests. Optional sync contacts your chosen provider. Only pair your own computer on a trusted network. Offloading sends episode URLs and metadata to it, and those URLs may grant access to private content. Keep sensitive feeds on the phone. Inspect OPML before sharing it.
 
 ## Build from source
 

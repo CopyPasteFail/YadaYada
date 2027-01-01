@@ -108,15 +108,10 @@
     <string name="oobe_mute_custom">Il tuo suono</string>
     <string name="oobe_mute_custom_body">Riproduci il suono scelto nelle Impostazioni</string>
     <string name="oobe_shows_title">Aggiungi i tuoi podcast</string>
-    <string name="oobe_shows_body">Porta i tuoi podcast da un\'altra app o scegline alcuni per iniziare.</string>
-    <string name="oobe_import_opml">Importa da un\'altra app (file OPML)</string>
+    <string name="oobe_shows_body">Questi podcast verranno aggiunti alla fine. Tocca per rimuovere.</string>
+    <string name="oobe_import_opml">Importa OPML</string>
     <string name="oobe_starter_title">Podcast per iniziare</string>
-    <string name="oobe_category_news">Notizie</string>
-    <string name="oobe_category_science">Scienza</string>
-    <string name="oobe_category_ideas">Idee</string>
-    <string name="oobe_category_design">Design</string>
-    <string name="oobe_category_economics">Economia</string>
-    <string name="oobe_shows_add_failed">Non è stato possibile aggiungere alcuni podcast. Puoi aggiungerli più tardi da Cerca.</string>
+    <string name="oobe_shows_add_failed">Alcuni podcast non sono stati aggiunti e restano selezionati. Riprova o salta la configurazione.</string>
     <string name="oobe_permissions_title">Notifiche e batteria</string>
     <string name="oobe_notifications_title">Nuovi episodi e filtraggio</string>
     <string name="oobe_notifications_body">Ricevi una notifica quando arrivano nuovi episodi o quando finiscono di essere filtrati.</string>
@@ -162,4 +157,16 @@
     <string name="oobe_models_skip_button">Salta per ora</string>
     <string name="oobe_models_skip_hint">Puoi scaricare l\'IA sul dispositivo o collegare un server cloud o del computer in qualsiasi momento nelle Impostazioni.</string>
 
+    <string name="confidence_high">Alta (80%+)</string>
+    <string name="confidence_likely">Probabile (65%+)</string>
+    <string name="confidence_all">Tutti gli annunci rilevati</string>
+    <string name="confidence_all_shows">Soglia di salto automatico · Tutti i podcast</string>
+    <string name="confidence_hint">Una soglia più bassa salta più annunci, ma potrebbe saltare anche dialoghi.</string>
+    <string name="shows_search">Cerca podcast</string>
+    <string name="shows_popular">Popolari</string>
+    <string name="shows_selected">Selezionati (%1$d)</string>
+    <string name="shows_load_error">Impossibile caricare Apple Podcasts.</string>
+    <string name="shows_more">Vedi tutti</string>
+    <string name="shows_categories">Categorie</string>
+    <string name="shows_query_hint">Cerca per titolo o editore.</string>
 </resources>

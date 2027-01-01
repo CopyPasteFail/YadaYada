@@ -10,12 +10,14 @@ import android.net.NetworkCapabilities
 import android.os.StatFs
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -71,6 +73,8 @@ import app.hushpod.automute.worker.ModelDownloadWorker
 import app.hushpod.automute.worker.RuleReevaluationWorker
 import app.hushpod.R
 import app.hushpod.background.HushCastEngineBridge
+import androidx.compose.runtime.DisposableEffect
+import app.hushpod.api.apple.ApplePodcastClient
 import app.hushpod.manager.PodcastManager
 import app.hushpod.ui.helper.LocalDatabase
 import app.hushpod.ui.helper.LocalSettingsRepository
@@ -192,10 +196,9 @@ fun OobeRoute(
         hasOwnWords = AutoMuteDatabase.getInstance(context).dao().getEnabledRules().isNotEmpty()
     }
 
-    // Starter shows & permissions
-    var selectedShowIds by rememberSaveable(stateSaver = StringSetSaver) {
-        mutableStateOf(setOf())
-    }
+    val directory = remember { ApplePodcastClient() }
+    DisposableEffect(directory) { onDispose { directory.httpClient.close() } }
+    var selectedShows by rememberSaveable { mutableStateOf<List<SetupShow>>(emptyList()) }
     var analyzeOnlyWhileCharging by rememberSaveable {
         mutableStateOf(HushCastPrefs.isAnalyzeOnlyWhileCharging(context))
     }
@@ -245,38 +248,21 @@ fun OobeRoute(
         savedFilterConfig = edited
     }
 
-    /** Skip: keeps whatever was already saved (including Step 4 show picks & filter config), and lets a running download finish. */
-    fun skipOobe() {
+    fun finishOobe(skip: Boolean = false) {
         if (finishing) return
         finishing = true
         scope.launch {
             runCatching { persistFilterChanges() }
-            if (selectedShowIds.isNotEmpty()) {
-                val shows = OobeStarterShows.selectedShows(selectedShowIds)
-                val manager = PodcastManager(db)
-                withContext(Dispatchers.IO) {
-                    shows.forEach { show -> runCatching { manager.addPodcast(show.feedUrl, null) } }
-                }
-            }
-            settingsRepository.hushCast.setOobeCompleted(true)
-            finishing = false
-            onComplete()
-        }
-    }
-
-    fun finishOobe() {
-        if (finishing) return
-        finishing = true
-        scope.launch {
-            runCatching { persistFilterChanges() }
-            if (selectedShowIds.isNotEmpty()) {
-                val shows = OobeStarterShows.selectedShows(selectedShowIds)
+            if (selectedShows.isNotEmpty()) {
                 val manager = PodcastManager(db)
                 val failed = withContext(Dispatchers.IO) {
-                    shows.count { show -> runCatching { manager.addPodcast(show.feedUrl, null) }.isFailure }
+                    addSelectedShows(selectedShows, directory.lookup::getRssFeedUrl) { manager.addPodcast(it, null) }
                 }
-                if (failed > 0) {
+                if (failed.isNotEmpty() && !skip) {
+                    selectedShows = failed
+                    finishing = false
                     Toast.makeText(context, R.string.oobe_shows_add_failed, Toast.LENGTH_LONG).show()
+                    return@launch
                 }
             }
             settingsRepository.hushCast.setOobeCompleted(true)
@@ -322,6 +308,7 @@ fun OobeRoute(
         }
     }
 
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val prevStep = OobeStepNavigator.previousStep(currentStep, selectedAiMode)
     BackHandler(enabled = !finishing && prevStep != null) {
         prevStep?.let { currentStep = it }
@@ -366,7 +353,7 @@ fun OobeRoute(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(
-                        onClick = { skipOobe() },
+                        onClick = { finishOobe(skip = true) },
                         enabled = !finishing
                     ) {
                         Text(stringResource(R.string.oobe_skip))
@@ -392,7 +379,7 @@ fun OobeRoute(
                 ) {
                     if (prevStep != null) {
                         TextButton(
-                            onClick = { currentStep = prevStep },
+                            onClick = { backDispatcher?.onBackPressed() ?: run { currentStep = prevStep } },
                             enabled = !finishing
                         ) {
                             Text(stringResource(R.string.oobe_back))
@@ -436,6 +423,7 @@ fun OobeRoute(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             AnimatedContent(
                 targetState = currentStep,
@@ -621,10 +609,10 @@ fun OobeRoute(
                     )
 
                     OobeStep.PODCAST_AND_PERMISSIONS -> OobePodcastAndPermissionsStep(
-                        selectedShowIds = selectedShowIds,
-                        onToggleShow = { id ->
-                            selectedShowIds = OobeStarterShows.toggleSelection(selectedShowIds, id)
-                        },
+                        directory = directory,
+                        selected = selectedShows,
+                        onToggleShow = { selectedShows = selectedShows.toggle(it) },
+                        enabled = !finishing,
                         onImportOpml = onImportOpml,
                         notificationsGranted = notificationsGranted,
                         onNotificationsResult = { granted ->
@@ -700,9 +688,4 @@ private val OobeFilterConfigSaver: Saver<OobeFilterConfig?, Any> = listSaver(
             }
         }
     }
-)
-
-private val StringSetSaver = listSaver<Set<String>, String>(
-    save = { it.toList() },
-    restore = { it.toSet() }
 )

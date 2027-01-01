@@ -108,15 +108,10 @@
     <string name="oobe_mute_custom">Tu sonido</string>
     <string name="oobe_mute_custom_body">Reproducir el sonido que elegiste en Ajustes</string>
     <string name="oobe_shows_title">Añade tus podcasts</string>
-    <string name="oobe_shows_body">Trae tus podcasts desde otra app o elige algunos para empezar.</string>
-    <string name="oobe_import_opml">Importar desde otra app (archivo OPML)</string>
+    <string name="oobe_shows_body">Estos podcasts se añadirán al terminar. Toca para quitar.</string>
+    <string name="oobe_import_opml">Importar OPML</string>
     <string name="oobe_starter_title">Podcasts para empezar</string>
-    <string name="oobe_category_news">Noticias</string>
-    <string name="oobe_category_science">Ciencia</string>
-    <string name="oobe_category_ideas">Ideas</string>
-    <string name="oobe_category_design">Diseño</string>
-    <string name="oobe_category_economics">Economía</string>
-    <string name="oobe_shows_add_failed">No se pudieron añadir algunos podcasts. Puedes añadirlos más tarde desde Buscar.</string>
+    <string name="oobe_shows_add_failed">Algunos podcasts no se añadieron y siguen seleccionados. Reintenta o salta la configuración.</string>
     <string name="oobe_permissions_title">Notificaciones y batería</string>
     <string name="oobe_notifications_title">Episodios nuevos y filtrado</string>
     <string name="oobe_notifications_body">Recibe una notificación cuando lleguen episodios nuevos o terminen de filtrarse.</string>
@@ -162,4 +157,16 @@
     <string name="oobe_models_skip_button">Omitir por ahora</string>
     <string name="oobe_models_skip_hint">Puedes descargar la IA en el dispositivo o conectar un servidor en la nube o en tu ordenador cuando quieras en Ajustes.</string>
 
+    <string name="confidence_high">Alta (80 %+)</string>
+    <string name="confidence_likely">Probable (65 %+)</string>
+    <string name="confidence_all">Todos los anuncios detectados</string>
+    <string name="confidence_all_shows">Umbral de salto automático · Todos los podcasts</string>
+    <string name="confidence_hint">Un umbral más bajo permite saltar más anuncios, pero puede omitir conversaciones.</string>
+    <string name="shows_search">Buscar podcasts</string>
+    <string name="shows_popular">Populares</string>
+    <string name="shows_selected">Selección (%1$d)</string>
+    <string name="shows_load_error">No se pudo cargar Apple Podcasts.</string>
+    <string name="shows_more">Ver todo</string>
+    <string name="shows_categories">Categorías</string>
+    <string name="shows_query_hint">Busca por nombre del podcast o del editor.</string>
 </resources>

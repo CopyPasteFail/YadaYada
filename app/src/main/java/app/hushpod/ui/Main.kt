@@ -265,14 +265,17 @@ fun Main(
         }
     }
 
+    // Keep the setup navigation host alive while importing so Back restores the selected shows.
+    val inSetup = Oobe in backStack
     LaunchedEffect(
         backStack.last(),
+        inSetup,
         enabledBottomBarNavKeys,
         listDetailNavigator.scaffoldValue.primary,
         navigationScaffoldLayoutType
     ) {
         val entry = backStack.last()
-        if (entry is Oobe) {
+        if (inSetup) {
             vm.hideFloatingMediaPlayer.value = true
             if (navigationScaffoldState.currentValue != NavigationSuiteScaffoldValue.Hidden) {
                 navigationScaffoldState.hide()
@@ -355,12 +358,12 @@ fun Main(
                         backStack.add(action.key)
                     }
                 }
-                if (backStack.lastOrNull() is Oobe) {
+                if (inSetup) {
                     Navigation(
                         backStack = backStack,
                         onOpenPane = {},
                         onClosePane = {},
-                        onBack = {},
+                        onBack = { if (backStack.size > 1) backStack.removeLastOrNull() },
                         startKey = startKey,
                         onClickPodcast = {},
                         onClickEpisode = {}

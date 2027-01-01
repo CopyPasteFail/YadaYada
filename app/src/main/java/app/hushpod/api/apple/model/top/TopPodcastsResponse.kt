@@ -64,7 +64,8 @@ data class Entry(
         return PodcastPreviewModel(
             fetchUrl = "itunes-lookup:${id.attributes.imId}",
             link = link.attributes.href ?: "",
-            title = title.label,
+            title = imName.label,
+            appleId = id.attributes.imId,
             description = summary.label,
             author = imArtist.label,
             imageUrl = imImage.last().label,

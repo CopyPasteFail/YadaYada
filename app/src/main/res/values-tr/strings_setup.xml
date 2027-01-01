@@ -108,15 +108,10 @@
     <string name="oobe_mute_custom">Sizin sesiniz</string>
     <string name="oobe_mute_custom_body">Ayarlar\'da seçtiğiniz sesi çal</string>
     <string name="oobe_shows_title">Podcast\'lerinizi ekleyin</string>
-    <string name="oobe_shows_body">Podcast\'lerinizi başka bir uygulamadan getirin ya da başlamak için birkaç tane seçin.</string>
-    <string name="oobe_import_opml">Başka bir uygulamadan içe aktar (OPML dosyası)</string>
+    <string name="oobe_shows_body">Kurulum bittiğinde bu podcast’ler eklenecek. Kaldırmak için dokun.</string>
+    <string name="oobe_import_opml">OPML içe aktar</string>
     <string name="oobe_starter_title">Başlangıç için podcast\'ler</string>
-    <string name="oobe_category_news">Haberler</string>
-    <string name="oobe_category_science">Bilim</string>
-    <string name="oobe_category_ideas">Fikirler</string>
-    <string name="oobe_category_design">Tasarım</string>
-    <string name="oobe_category_economics">Ekonomi</string>
-    <string name="oobe_shows_add_failed">Bazı podcast\'ler eklenemedi. Daha sonra Arama\'dan ekleyebilirsiniz.</string>
+    <string name="oobe_shows_add_failed">Bazı podcast’ler eklenemedi ve seçili kaldı. Tekrar dene veya kurulumu atla.</string>
     <string name="oobe_permissions_title">Bildirimler ve pil</string>
     <string name="oobe_notifications_title">Yeni bölümler ve filtreleme</string>
     <string name="oobe_notifications_body">Yeni bölümler geldiğinde veya filtrelemesi bittiğinde bildirim alın.</string>
@@ -162,4 +157,16 @@
     <string name="oobe_models_skip_button">Şimdilik atla</string>
     <string name="oobe_models_skip_hint">Cihaz içi yapay zekâyı istediğiniz zaman Ayarlar\'dan indirebilir veya bir bulut ya da bilgisayar sunucusuna bağlanabilirsiniz.</string>
 
+    <string name="confidence_high">Yüksek (%80+)</string>
+    <string name="confidence_likely">Olası (%65+)</string>
+    <string name="confidence_all">Algılanan tüm reklamlar</string>
+    <string name="confidence_all_shows">Otomatik atlama eşiği · Tüm podcast’ler</string>
+    <string name="confidence_hint">Eşiği düşürmek daha fazla reklamı atlar, ancak konuşmalar da atlanabilir.</string>
+    <string name="shows_search">Podcast ara</string>
+    <string name="shows_popular">Popüler</string>
+    <string name="shows_selected">Seçilenler (%1$d)</string>
+    <string name="shows_load_error">Apple Podcasts yüklenemedi.</string>
+    <string name="shows_more">Tümünü gör</string>
+    <string name="shows_categories">Kategoriler</string>
+    <string name="shows_query_hint">Podcast veya yayıncı adına göre ara.</string>
 </resources>

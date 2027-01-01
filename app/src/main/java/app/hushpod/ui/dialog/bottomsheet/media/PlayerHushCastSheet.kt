@@ -62,14 +62,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.hushpod.automute.dsp.AdAutoSkipScope
+import app.hushpod.R
+import app.hushpod.ui.hushcast.AdConfidenceChoices
 import app.hushpod.automute.dsp.AdPolicyMode
 import app.hushpod.automute.dsp.MuteActionMode
 import app.hushpod.automute.dsp.ReadinessBadge
 import app.hushpod.automute.storage.AdSegmentEntity
-import app.hushpod.automute.storage.effectiveRules
-import app.hushpod.automute.storage.loadResolvedMuteWindowsByEpisode
-import app.hushpod.automute.storage.AutoMuteDatabase
 import app.hushpod.automute.storage.EpisodeAnalysisStatusEntity
 import app.hushpod.automute.storage.MuteSegmentEntity
 import app.hushpod.automute.storage.WordIndexBlob
@@ -381,42 +379,18 @@ fun PlayerHushCastSheet(
             HorizontalDivider()
             Spacer(Modifier.height(8.dp))
 
-            Spacer(Modifier.height(12.dp))
-
-            // I10: this choice is the auto-skip confidence (all podcasts), not a scope.  Say so.
-            Text(
-                text = "Auto-skip",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = when (autoSkipScope) {
-                    AdAutoSkipScope.HIGH_CONFIDENCE_ONLY -> "Skips ads Yada Yada is sure about. All podcasts."
-                    AdAutoSkipScope.ALL_DETECTED -> "Skips every detected ad, including likely ones. All podcasts."
-                    AdAutoSkipScope.MODERATE_AND_HIGH -> "Balanced, set in Settings. All podcasts."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(6.dp))
-            val scopeChoices = listOf(
-                AdAutoSkipScope.HIGH_CONFIDENCE_ONLY to "Confirmed sponsors",
-                AdAutoSkipScope.ALL_DETECTED to "All detected ads"
-            )
-            app.hushpod.ui.component.common.ConnectedSingleChoiceGroup(
-                options = scopeChoices,
-                selected = scopeChoices.firstOrNull { it.first == autoSkipScope } ?: scopeChoices.first(),
-                onSelect = { (choice, _) ->
-                    scope.launch {
-                        settingsRepository.hushCast.setAdAutoSkipScope(choice)
-                        HushCastEngineBridge.autoSkipScope = choice
-                    }
+            if (policy?.takeIf { it.episodeId == episodeId }?.adPolicy == AdPolicyMode.AUTO_SKIP) {
+                Text(
+                    text = stringResource(R.string.confidence_all_shows),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                AdConfidenceChoices(autoSkipScope) { choice ->
+                    HushCastEngineBridge.autoSkipScope = choice
+                    scope.launch { settingsRepository.hushCast.setAdAutoSkipScope(choice) }
                 }
-            ) { (_, label) ->
-                Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Spacer(Modifier.height(8.dp))
             }
-
-            Spacer(Modifier.height(8.dp))
 
             TextButton(
                 onClick = { showMoreOptions = !showMoreOptions },

@@ -25,9 +25,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import app.hushpod.api.apple.ApplePodcastClient
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -44,7 +43,6 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -59,7 +57,6 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -869,8 +866,10 @@ private fun FilterSwitchRow(
 
 @Composable
 internal fun OobePodcastAndPermissionsStep(
-    selectedShowIds: Set<String>,
-    onToggleShow: (String) -> Unit,
+    directory: ApplePodcastClient,
+    selected: List<SetupShow>,
+    onToggleShow: (SetupShow) -> Unit,
+    enabled: Boolean,
     onImportOpml: () -> Unit,
     notificationsGranted: Boolean,
     onNotificationsResult: (Boolean) -> Unit,
@@ -893,60 +892,7 @@ internal fun OobePodcastAndPermissionsStep(
         onNotificationsResult(granted)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(R.string.oobe_shows_title),
-                    style = MaterialTheme.typography.headlineMediumEmphasized,
-                    modifier = Modifier.oobeHeading()
-                )
-                Text(
-                    text = stringResource(R.string.oobe_shows_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        item {
-            OutlinedButton(
-                onClick = onImportOpml,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.oobe_import_opml))
-            }
-        }
-
-        item {
-            Text(
-                text = stringResource(R.string.oobe_starter_title),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.oobeHeading()
-            )
-        }
-
-        itemsIndexed(OobeStarterShows.catalog, key = { _, show -> show.id }) { index, show ->
-            val checked = show.id in selectedShowIds
-            SegmentedListItem(
-                onClick = { onToggleShow(show.id) },
-                modifier = Modifier.semantics(mergeDescendants = true) { role = Role.Checkbox },
-                shapes = ListItemDefaults.segmentedShapes(index = index, count = OobeStarterShows.catalog.size),
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                content = { Text(show.title) },
-                supportingContent = { Text("${show.author} · ${stringResource(show.categoryRes)}") },
-                trailingContent = {
-                    Checkbox(checked = checked, onCheckedChange = null)
-                }
-            )
-        }
-
+    SetupShowPicker(directory, selected, onToggleShow, onImportOpml, enabled) {
         item {
             Spacer(Modifier.height(4.dp))
             Text(

@@ -49,6 +49,7 @@ data class SearchResult(
 
         return PodcastPreviewModel(
             fetchUrl = feedUrl,
+            appleId = collectionId.toString(),
             link = trackViewUrl,
             title = trackName,
             description = releaseDate ?: "",

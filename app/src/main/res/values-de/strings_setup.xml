@@ -108,15 +108,10 @@
     <string name="oobe_mute_custom">Dein Ton</string>
     <string name="oobe_mute_custom_body">Den Ton abspielen, den du in den Einstellungen gewählt hast</string>
     <string name="oobe_shows_title">Füge deine Podcasts hinzu</string>
-    <string name="oobe_shows_body">Übernimm deine Podcasts aus einer anderen App oder wähle ein paar zum Start.</string>
-    <string name="oobe_import_opml">Aus einer anderen App importieren (OPML-Datei)</string>
+    <string name="oobe_shows_body">Diese Podcasts werden beim Abschluss hinzugefügt. Tippe zum Entfernen.</string>
+    <string name="oobe_import_opml">OPML importieren</string>
     <string name="oobe_starter_title">Podcasts für den Start</string>
-    <string name="oobe_category_news">Nachrichten</string>
-    <string name="oobe_category_science">Wissenschaft</string>
-    <string name="oobe_category_ideas">Ideen</string>
-    <string name="oobe_category_design">Design</string>
-    <string name="oobe_category_economics">Wirtschaft</string>
-    <string name="oobe_shows_add_failed">Einige Podcasts konnten nicht hinzugefügt werden. Du kannst sie später über die Suche hinzufügen.</string>
+    <string name="oobe_shows_add_failed">Einige Podcasts wurden nicht hinzugefügt und bleiben ausgewählt. Versuche es erneut oder überspringe die Einrichtung.</string>
     <string name="oobe_permissions_title">Benachrichtigungen und Akku</string>
     <string name="oobe_notifications_title">Neue Episoden und Filterung</string>
     <string name="oobe_notifications_body">Erhalte eine Benachrichtigung, wenn neue Episoden erscheinen oder fertig gefiltert sind.</string>
@@ -162,4 +157,16 @@
     <string name="oobe_models_skip_button">Vorerst überspringen</string>
     <string name="oobe_models_skip_hint">Du kannst die Geräte-KI jederzeit in den Einstellungen herunterladen oder einen Cloud- bzw. Computer-Server verbinden.</string>
 
+    <string name="confidence_high">Hoch (80 %+)</string>
+    <string name="confidence_likely">Wahrscheinlich (65 %+)</string>
+    <string name="confidence_all">Alle erkannten Anzeigen</string>
+    <string name="confidence_all_shows">Automatisch überspringen · Alle Podcasts</string>
+    <string name="confidence_hint">Ein niedrigerer Schwellenwert überspringt mehr Werbung, kann aber auch normale Gespräche überspringen.</string>
+    <string name="shows_search">Podcasts suchen</string>
+    <string name="shows_popular">Beliebt</string>
+    <string name="shows_selected">Auswahl (%1$d)</string>
+    <string name="shows_load_error">Apple Podcasts konnte nicht geladen werden.</string>
+    <string name="shows_more">Alle anzeigen</string>
+    <string name="shows_categories">Kategorien</string>
+    <string name="shows_query_hint">Suche nach Podcast oder Anbieter.</string>
 </resources>

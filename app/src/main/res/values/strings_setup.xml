@@ -108,15 +108,10 @@
     <string name="oobe_mute_custom">Your sound</string>
     <string name="oobe_mute_custom_body">Play the sound you picked in Settings</string>
     <string name="oobe_shows_title">Add your shows</string>
-    <string name="oobe_shows_body">Bring your podcasts from another app, or pick a few to start with.</string>
-    <string name="oobe_import_opml">Import from another app (OPML file)</string>
+    <string name="oobe_shows_body">These shows will be added when you finish setup. Tap to remove.</string>
+    <string name="oobe_import_opml">Import OPML</string>
     <string name="oobe_starter_title">Shows to start with</string>
-    <string name="oobe_category_news">News</string>
-    <string name="oobe_category_science">Science</string>
-    <string name="oobe_category_ideas">Ideas</string>
-    <string name="oobe_category_design">Design</string>
-    <string name="oobe_category_economics">Economics</string>
-    <string name="oobe_shows_add_failed">Some shows couldn\'t be added. You can add them later from Search.</string>
+    <string name="oobe_shows_add_failed">Some shows couldn’t be added. They’re still selected. Retry or skip setup.</string>
     <string name="oobe_permissions_title">Notifications and battery</string>
     <string name="oobe_notifications_title">New episodes and filtering</string>
     <string name="oobe_notifications_body">Get a notification when new episodes arrive or finish filtering.</string>
@@ -162,4 +157,16 @@
     <string name="oobe_models_skip_button">Skip for now</string>
     <string name="oobe_models_skip_hint">You can download on-device AI or connect a cloud or computer server anytime in Settings.</string>
 
+    <string name="confidence_high">High (80%+)</string>
+    <string name="confidence_likely">Likely (65%+)</string>
+    <string name="confidence_all">All detected ads</string>
+    <string name="confidence_all_shows">Auto-skip confidence · All shows</string>
+    <string name="confidence_hint">Lowering the threshold skips more ads and may skip more regular speech.</string>
+    <string name="shows_search">Search podcasts</string>
+    <string name="shows_popular">Popular</string>
+    <string name="shows_selected">Selected (%1$d)</string>
+    <string name="shows_load_error">Couldn’t load Apple Podcasts.</string>
+    <string name="shows_more">See all</string>
+    <string name="shows_categories">Categories</string>
+    <string name="shows_query_hint">Search by show or publisher name.</string>
 </resources>
